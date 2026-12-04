@@ -1,0 +1,829 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>EM Steering — Wet-Lab Candidate Explorer</title>
+<style>
+  :root {
+    --bg: #f8fafc; --card: #ffffff; --border: #e2e8f0; --text: #0f172a; --muted: #475569;
+    --accent: #2563eb; --gold: #ca8a04;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; background: var(--bg); color: var(--text); font-size: 13px; }
+  header { background: #0f172a; color: #f8fafc; padding: 12px 20px; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; }
+  header h1 { margin: 0; font-size: 16px; font-weight: 700; letter-spacing: -0.01em; }
+  header .sub { color: #94a3b8; font-size: 12px; }
+  .layout { display: grid; grid-template-columns: 270px 1fr 330px; gap: 12px; padding: 12px; max-width: 1920px; margin: 0 auto; }
+  @media (max-width: 1280px) { .layout { grid-template-columns: 250px 1fr; } .inspector-col { grid-column: 1 / -1; } }
+  .card { background: var(--card); border: 1px solid var(--border); border-radius: 8px; padding: 12px; box-shadow: 0 1px 2px rgba(15,23,42,0.04); }
+  .card h2 { margin: 0 0 8px 0; font-size: 13px; text-transform: uppercase; letter-spacing: 0.04em; color: var(--muted); }
+  label.field { display: block; margin-bottom: 8px; font-size: 12px; color: var(--muted); }
+  select, input[type="number"], input[type="text"] { width: 100%; padding: 5px 7px; border: 1px solid #cbd5e1; border-radius: 5px; font-size: 12.5px; background: #fff; color: var(--text); }
+  .check-row { display: flex; flex-wrap: wrap; gap: 6px 10px; margin: 4px 0 8px 0; }
+  .check-row label { display: inline-flex; align-items: center; gap: 4px; font-size: 12px; cursor: pointer; }
+  .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+  .wt-banner { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 10px; padding: 8px 12px; background: #fefce8; border: 1px solid #fde047; border-radius: 6px; font-size: 12px; }
+  .wt-banner strong { color: #854d0e; }
+  .panes-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .pane-card { background: #fff; border: 1px solid var(--border); border-radius: 7px; padding: 8px; position: relative; }
+  .pane-hdr { display: flex; justify-content: space-between; align-items: center; margin-bottom: 4px; font-weight: 700; font-size: 12.5px; }
+  .pane-hdr .cnt { font-weight: 500; font-size: 11px; color: var(--muted); }
+  canvas.plot { width: 100%; height: 290px; display: block; cursor: crosshair; }
+  .tooltip { position: fixed; pointer-events: none; z-index: 9999; background: rgba(15, 23, 42, 0.96); color: #f8fafc; padding: 9px 11px; border-radius: 6px; font-size: 11.5px; line-height: 1.45; max-width: 360px; box-shadow: 0 8px 24px rgba(0,0,0,0.28); display: none; }
+  .tooltip code { color: #93c5fd; font-size: 11px; word-break: break-all; }
+  .btn { display: inline-flex; align-items: center; justify-content: center; gap: 4px; padding: 5px 9px; border-radius: 5px; border: 1px solid #cbd5e1; background: #fff; color: var(--text); font-size: 12px; font-weight: 600; cursor: pointer; text-decoration: none; }
+  .btn:hover { background: #f1f5f9; }
+  .btn-primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+  .btn-primary:hover { background: #1d4ed8; }
+  .btn-sm { padding: 3px 7px; font-size: 11.5px; }
+  .kv { display: grid; grid-template-columns: 110px 1fr; gap: 3px 8px; font-size: 12px; margin: 6px 0; }
+  .kv .k { color: var(--muted); }
+  .kv .v { font-weight: 600; word-break: break-word; }
+  .pdb-box { background: #f1f5f9; border: 1px solid #cbd5e1; border-radius: 5px; padding: 7px 8px; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 11px; word-break: break-all; margin: 6px 0; }
+  .seq-box { background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 5px; padding: 6px 8px; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 10.5px; word-break: break-all; max-height: 110px; overflow-y: auto; line-height: 1.4; }
+  .seq-mut { background: #fef08a; color: #991b1b; font-weight: 700; padding: 0 1px; border-radius: 2px; }
+  table { width: 100%; border-collapse: collapse; font-size: 11.5px; }
+  th, td { padding: 5px 6px; border-bottom: 1px solid var(--border); text-align: left; white-space: nowrap; }
+  th { background: #f8fafc; position: sticky; top: 0; cursor: pointer; user-select: none; color: var(--muted); font-weight: 700; }
+  tr:hover td { background: #eff6ff; cursor: pointer; }
+  tr.selected td { background: #dbeafe; }
+  .table-wrap { max-height: 290px; overflow: auto; border: 1px solid var(--border); border-radius: 6px; margin-top: 10px; }
+  .badge { display: inline-block; padding: 1px 5px; border-radius: 4px; font-size: 10.5px; font-weight: 700; }
+  .badge-pareto { background: #fef9c3; color: #854d0e; border: 1px solid #eab308; }
+  .legend-bar { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; font-size: 11.5px; color: var(--muted); margin-bottom: 8px; }
+  .toast { position: fixed; bottom: 16px; right: 16px; background: #0f172a; color: #fff; padding: 8px 14px; border-radius: 6px; font-size: 12px; display: none; z-index: 9999; }
+</style>
+</head>
+<body>
+<header>
+  <div>
+    <h1>EM Steering — Wet-Lab Candidate Explorer</h1>
+    <div class="sub">Hover any dot (or ★ input protein) to inspect metrics &amp; relative PDB path · Click a dot to pin, copy PyMOL command, or add to wet-lab basket</div>
+  </div>
+  <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
+    <a class="btn" id="btnDriveTar" href="#" target="_blank" rel="noopener noreferrer" style="background:#fef9c3;border-color:#eab308;color:#713f12;">⬇ Download PDBs (.tar.gz on Drive)</a>
+    <button class="btn" id="btnExportFiltered">Export Filtered CSV</button>
+    <button class="btn btn-primary" id="btnExportBasket">Export Wet-Lab Basket (<span id="basketCount">0</span>)</button>
+  </div>
+</header>
+
+<div class="layout">
+  <!-- LEFT CONTROLS -->
+  <div class="card">
+    <h2>Protein &amp; Axis</h2>
+    <label class="field">Parent Protein (WT Scaffold)
+      <select id="selSlug"></select>
+    </label>
+    <label class="field">X-Axis Side-Effect Metric (Y = em_max)
+      <select id="selMetric">
+        <option value="qy">Quantum Yield (QY)</option>
+        <option value="ex">Excitation max — ex_max (nm)</option>
+        <option value="sol">Solubility (RP3Net)</option>
+        <option value="dg">Stability — ESM3ΔG whole (kcal/mol)</option>
+        <option value="dgp">Pocket Stability — ESM3ΔG pocket (kcal/mol)</option>
+        <option value="pl">Foldability — ESMFold pLDDT</option>
+        <option value="rm">Self-Consistency — ESMFold scRMSD (Å)</option>
+        <option value="br">Brightness (QY × ε / 1000)</option>
+        <option value="st">Stokes Shift (em − ex, nm)</option>
+      </select>
+    </label>
+
+    <h2 style="margin-top:12px;">Steering Setup Filters</h2>
+    <div style="font-size:11.5px;color:var(--muted);">Editable Radius (Å)</div>
+    <div class="check-row" id="chkRadii"></div>
+
+    <div style="font-size:11.5px;color:var(--muted);">Number of Features / Neurons (n)</div>
+    <div class="check-row" id="chkN"></div>
+
+    <div style="font-size:11.5px;color:var(--muted);">Steering Strength (s)</div>
+    <div class="check-row" id="chkStrength"></div>
+
+    <h2 style="margin-top:12px;">Quality Thresholds</h2>
+    <div class="grid2">
+      <label class="field">Min em_max (nm)<input type="number" id="fMinEm" step="1" placeholder="any"></label>
+      <label class="field">Min QY<input type="number" id="fMinQy" step="0.05" placeholder="any"></label>
+      <label class="field">Min Solubility<input type="number" id="fMinSol" step="0.05" placeholder="any"></label>
+      <label class="field">Min ΔG whole<input type="number" id="fMinDg" step="0.2" placeholder="any"></label>
+      <label class="field">Min pLDDT<input type="number" id="fMinPl" step="2" placeholder="any"></label>
+      <label class="field">Max # Mutations<input type="number" id="fMaxMut" step="1" placeholder="any"></label>
+    </div>
+    <label class="field">Filter mutation substring (e.g. T65 or Y66)
+      <input type="text" id="fMutSearch" placeholder="optional">
+    </label>
+    <div class="check-row" style="flex-direction:column;gap:5px;">
+      <label><input type="checkbox" id="chkHideLC" checked> Hide low-complexity sequences</label>
+      <label><input type="checkbox" id="chkShowCtrl" checked> Show unsteered ctrl cloud (grey)</label>
+      <label><input type="checkbox" id="chkParetoOnly"> Show shortlisted #Pareto picks only</label>
+      <label><input type="checkbox" id="chkUniqueSeq"> Deduplicate identical sequences</label>
+    </div>
+    <button class="btn" id="btnResetFilters" style="width:100%;margin-top:4px;">Reset Filters</button>
+  </div>
+
+  <!-- CENTER PLOTS + TABLE -->
+  <div>
+    <div class="wt-banner" id="wtBanner"></div>
+    <div class="legend-bar">
+      <span style="background:#fefce8;border:1px solid #eab308;border-radius:4px;padding:1px 6px;color:#854d0e;"><strong style="color:#ca8a04;font-size:13px;">★</strong> <strong>Input protein (WT native)</strong></span>
+      <span><strong style="color:#94a3b8;">●</strong> Unsteered ctrl</span>
+      <span><strong style="color:#2563eb;">●</strong> SAE feat (plain)</span>
+      <span><strong style="color:#0d9488;">◆</strong> SAE feat (QY-orth)</span>
+      <span><strong style="color:#dc2626;">▲</strong> Neuron (plain)</span>
+      <span><strong style="color:#9333ea;">■</strong> Neuron (QY-orth)</span>
+      <span>Shade = <em>n</em> (darker = larger n) · Size = strength (0.25–1.75) · Dark ring + #tag = Pareto pick</span>
+    </div>
+    <details style="margin-bottom:8px;font-size:11.5px;color:var(--muted);background:#fff;border:1px solid var(--border);border-radius:6px;padding:5px 9px;">
+      <summary style="cursor:pointer;font-weight:600;color:var(--text);">How #1–#16 Pareto-optimal picks are chosen</summary>
+      <div style="margin-top:5px;line-height:1.45;">
+        Per parent protein and method family (4 picks × 4 families = <code>#1–#16</code>): non-low-complexity designs are deduplicated by sequence and screened with gentle viability floors relative to the input protein (<code>QY ≥ max(0.25, WT−0.25)</code>, <code>Solubility ≥ 0.35</code>, <code>ΔG ≥ WT−2.0</code>, <code>pLDDT ≥ WT−10</code>). We then take the <strong>5-objective non-dominated Pareto frontier</strong> maximizing <code>(em_max, QY, Solubility, ΔG_whole, pLDDT)</code> simultaneously (equivalent to maximizing improvement Δ over the input protein; <code>ex_max</code> is tracked neutrally and not maximized). From that frontier, we select the #1 highest-<code>em_max</code> design plus the top 3 balanced designs by weighted z-score (<code>2.2·EM + 1.1·QY + 0.7·Sol + 0.9·ΔG + 0.9·pLDDT</code>).
+      </div>
+    </details>
+    <div class="panes-grid" id="panesGrid">
+      <div class="pane-card"><div class="pane-hdr"><span style="color:#2563eb;">● SAE features (plain)</span><span class="cnt" id="cnt_1"></span></div><canvas class="plot" id="cv_1" data-fam="1"></canvas></div>
+      <div class="pane-card"><div class="pane-hdr"><span style="color:#0d9488;">◆ SAE features (QY-orth)</span><span class="cnt" id="cnt_2"></span></div><canvas class="plot" id="cv_2" data-fam="2"></canvas></div>
+      <div class="pane-card"><div class="pane-hdr"><span style="color:#dc2626;">▲ Neurons (plain)</span><span class="cnt" id="cnt_3"></span></div><canvas class="plot" id="cv_3" data-fam="3"></canvas></div>
+      <div class="pane-card"><div class="pane-hdr"><span style="color:#9333ea;">■ Neurons (QY-orth)</span><span class="cnt" id="cnt_4"></span></div><canvas class="plot" id="cv_4" data-fam="4"></canvas></div>
+    </div>
+
+    <div class="card" style="margin-top:10px;">
+      <div style="display:flex;justify-content:space-between;align-items:center;">
+        <h2 style="margin:0;">Top Filtered Designs (sorted by <span id="sortLabel">em_max ↓</span> — showing up to 150)</h2>
+        <span id="filteredSummary" style="font-size:11.5px;color:var(--muted);"></span>
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th data-sort="tag">#</th>
+              <th data-sort="m">Method</th>
+              <th data-sort="r">r (Å)</th>
+              <th data-sort="s">s</th>
+              <th data-sort="em">EM (nm)</th>
+              <th data-sort="ex">EX (nm)</th>
+              <th data-sort="qy">QY</th>
+              <th data-sort="sol">Sol</th>
+              <th data-sort="dg">ΔG</th>
+              <th data-sort="pl">pLDDT</th>
+              <th data-sort="nm">#Mut</th>
+              <th>Mutations</th>
+              <th>PDB Path</th>
+            </tr>
+          </thead>
+          <tbody id="tblBody"></tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <!-- RIGHT INSPECTOR & BASKET -->
+  <div class="inspector-col" style="display:flex;flex-direction:column;gap:10px;">
+    <div class="card" id="inspectorCard">
+      <h2>Selected Design Inspector</h2>
+      <div id="inspectorBody" style="color:var(--muted);font-size:12px;">
+        Click any dot in the 4 plots (or any row in the table) to inspect its metrics, mutations, sequence, and linked PDB path.
+      </div>
+    </div>
+    <div class="card">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;">
+        <h2 style="margin:0;">Wet-Lab Pick Basket</h2>
+        <button class="btn btn-sm" id="btnClearBasket">Clear</button>
+      </div>
+      <div id="basketList" style="font-size:11.5px;color:var(--muted);max-height:260px;overflow-y:auto;">
+        No designs bookmarked yet. Click "+ Add to Basket" on any inspected candidate.
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="tooltip" id="tooltip"></div>
+<div class="toast" id="toast"></div>
+
+<script src="explorer_data.js"></script>
+<script>
+(function() {
+  // Paste your Google Drive link to all_designs_pdbs.tar.gz here (or pass --tar-drive-url when generating):
+  const TAR_DRIVE_URL = "";
+  const D = window.WETLAB_DATA;
+  const driveBtn = document.getElementById("btnDriveTar");
+  if (TAR_DRIVE_URL) {
+    driveBtn.href = TAR_DRIVE_URL;
+  } else {
+    driveBtn.style.display = "none";
+  }
+  const FAM_STYLE = {
+    1: { key: "feat_plain", label: "SAE feat (plain)", color: [37, 99, 235], shape: "circle" },
+    2: { key: "feat_orth", label: "SAE feat (QY-orth)", color: [13, 148, 136], shape: "diamond" },
+    3: { key: "neuron_plain", label: "Neuron (plain)", color: [220, 38, 38], shape: "triangle" },
+    4: { key: "neuron_orth", label: "Neuron (QY-orth)", color: [147, 51, 234], shape: "square" },
+  };
+  const ALL_NS = (D.n_values && D.n_values.length) ? D.n_values : [48, 96, 192];
+  const N_ALPHA = {};
+  ALL_NS.forEach((nv, idx) => {
+    N_ALPHA[nv] = ALL_NS.length === 1 ? 0.92 : (0.28 + (0.70 * idx) / (ALL_NS.length - 1));
+  });
+  const S_RAD = { 0.25: 2.8, 0.75: 3.8, 1.25: 4.8, 1.5: 5.8, 1.75: 6.8 };
+  const METRIC_META = {
+    qy:  { label: "Quantum Yield (QY)", natKey: "qy", dec: 3 },
+    ex:  { label: "ex_max (nm)", natKey: "ex_max", dec: 1 },
+    sol: { label: "Solubility (RP3Net)", natKey: "rp3_prob", dec: 3 },
+    dg:  { label: "ESM3ΔG whole (kcal/mol)", natKey: "dg_whole", dec: 2 },
+    dgp: { label: "ESM3ΔG pocket (kcal/mol)", natKey: null, dec: 2 },
+    pl:  { label: "ESMFold pLDDT", natKey: "esmfold_plddt", dec: 1 },
+    rm:  { label: "ESMFold scRMSD (Å)", natKey: null, dec: 2 },
+    br:  { label: "Brightness (QY×ε/1000)", natKey: "brightness", dec: 1 },
+    st:  { label: "Stokes Shift (nm)", natKey: "stokes_shift", dec: 1 },
+  };
+
+  let state = {
+    slug: D.slugs[0],
+    metric: "qy",
+    radii: new Set([3, 4, 5, 6, 8, 10]),
+    ns: new Set(ALL_NS),
+    strengths: new Set([0.25, 0.75, 1.25, 1.5, 1.75]),
+    selectedIdx: null,
+    sortCol: "em",
+    sortDesc: true,
+    basket: [],
+  };
+
+  let currentPoints = { 1: [], 2: [], 3: [], 4: [] };
+  let currentFilteredIndices = [];
+  let currentAxes = {};
+
+  function showToast(msg) {
+    const t = document.getElementById("toast");
+    t.textContent = msg;
+    t.style.display = "block";
+    clearTimeout(t._tm);
+    t._tm = setTimeout(() => { t.style.display = "none"; }, 2200);
+  }
+  function copyText(txt, label) {
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(txt).then(() => showToast("Copied " + label));
+    } else {
+      const ta = document.createElement("textarea");
+      ta.value = txt; document.body.appendChild(ta); ta.select();
+      document.execCommand("copy"); document.body.removeChild(ta);
+      showToast("Copied " + label);
+    }
+  }
+  function pdbPathOf(slug, g, i) {
+    return `pdbs/${slug}/${D.methods[g.m[i]]}/r${g.r[i]}_s${g.s[i]}_rep${g.rep[i]}.pdb`;
+  }
+  function fmt(v, dec=2) { return (v === null || v === undefined || Number.isNaN(v)) ? "—" : Number(v).toFixed(dec); }
+  function fmtSigned(v, dec=2) {
+    if (v === null || v === undefined || Number.isNaN(v)) return "—";
+    const n = Number(v); return (n >= 0 ? "+" : "") + n.toFixed(dec);
+  }
+
+  // Build initial controls
+  const selSlug = document.getElementById("selSlug");
+  D.slugs.forEach(sl => {
+    const opt = document.createElement("option");
+    const nat = D.natives[sl];
+    opt.value = sl;
+    opt.textContent = `${sl} (WT EM ${fmt(nat.em_max, 0)} nm, QY ${fmt(nat.qy, 2)})`;
+    selSlug.appendChild(opt);
+  });
+
+  function makeCheckboxes(containerId, vals, setRef, fmtFn) {
+    const el = document.getElementById(containerId);
+    vals.forEach(v => {
+      const lbl = document.createElement("label");
+      const cb = document.createElement("input");
+      cb.type = "checkbox"; cb.checked = true; cb.value = v;
+      cb.addEventListener("change", () => {
+        if (cb.checked) setRef.add(v); else setRef.delete(v);
+        renderAll();
+      });
+      lbl.appendChild(cb);
+      lbl.appendChild(document.createTextNode(fmtFn(v)));
+      el.appendChild(lbl);
+    });
+  }
+  makeCheckboxes("chkRadii", [3, 4, 5, 6, 8, 10], state.radii, v => `${v}Å`);
+  makeCheckboxes("chkN", ALL_NS, state.ns, v => `${v}`);
+  makeCheckboxes("chkStrength", [0.25, 0.75, 1.25, 1.5, 1.75], state.strengths, v => `${v}`);
+
+  selSlug.addEventListener("change", () => { state.slug = selSlug.value; state.selectedIdx = null; renderAll(); renderInspector(); });
+  document.getElementById("selMetric").addEventListener("change", (e) => { state.metric = e.target.value; renderAll(); });
+  ["fMinEm","fMinQy","fMinSol","fMinDg","fMinPl","fMaxMut","fMutSearch","chkHideLC","chkShowCtrl","chkParetoOnly","chkUniqueSeq"].forEach(id => {
+    document.getElementById(id).addEventListener("input", renderAll);
+    document.getElementById(id).addEventListener("change", renderAll);
+  });
+  document.getElementById("btnResetFilters").addEventListener("click", () => {
+    ["fMinEm","fMinQy","fMinSol","fMinDg","fMinPl","fMaxMut","fMutSearch"].forEach(id => document.getElementById(id).value = "");
+    document.getElementById("chkHideLC").checked = true;
+    document.getElementById("chkShowCtrl").checked = true;
+    document.getElementById("chkParetoOnly").checked = false;
+    document.getElementById("chkUniqueSeq").checked = false;
+    state.radii = new Set([3,4,5,6,8,10]);
+    state.ns = new Set(ALL_NS);
+    state.strengths = new Set([0.25,0.75,1.25,1.5,1.75]);
+    document.querySelectorAll("#chkRadii input, #chkN input, #chkStrength input").forEach(cb => cb.checked = true);
+    renderAll();
+  });
+
+  document.querySelectorAll("th[data-sort]").forEach(th => {
+    th.addEventListener("click", () => {
+      const col = th.getAttribute("data-sort");
+      if (state.sortCol === col) state.sortDesc = !state.sortDesc;
+      else { state.sortCol = col; state.sortDesc = (col !== "nm" && col !== "m"); }
+      document.getElementById("sortLabel").textContent = `${col} ${state.sortDesc ? "↓" : "↑"}`;
+      renderTable();
+    });
+  });
+
+  function getThresholds() {
+    const num = id => { const v = document.getElementById(id).value.trim(); return v === "" ? null : Number(v); };
+    return {
+      minEm: num("fMinEm"), minQy: num("fMinQy"), minSol: num("fMinSol"),
+      minDg: num("fMinDg"), minPl: num("fMinPl"), maxMut: num("fMaxMut"),
+      mutSub: document.getElementById("fMutSearch").value.trim().toUpperCase(),
+      hideLC: document.getElementById("chkHideLC").checked,
+      showCtrl: document.getElementById("chkShowCtrl").checked,
+      paretoOnly: document.getElementById("chkParetoOnly").checked,
+      uniqueSeq: document.getElementById("chkUniqueSeq").checked,
+    };
+  }
+
+  function renderWtBanner() {
+    const nat = D.natives[state.slug];
+    const el = document.getElementById("wtBanner");
+    const meas = nat.measured_em_max !== null ? ` · FPbase: EM ${fmt(nat.measured_em_max,0)} / EX ${fmt(nat.measured_ex_max,0)} / QY ${fmt(nat.measured_qy,2)}` : "";
+    el.innerHTML = `
+      <div>
+        <strong>★ Input protein (WT): ${nat.slug}</strong> —
+        EM <b>${fmt(nat.em_max,1)}</b> nm · EX <b>${fmt(nat.ex_max,1)}</b> nm · QY <b>${fmt(nat.qy,2)}</b> ·
+        Sol <b>${fmt(nat.rp3_prob,2)}</b> · ΔG <b>${fmt(nat.dg_whole,2)}</b> · pLDDT <b>${fmt(nat.esmfold_plddt,1)}</b>${meas}
+      </div>
+      <div style="display:flex;gap:6px;align-items:center;">
+        <span style="font-family:monospace;font-size:11px;color:#854d0e;">${nat.pdb_path}</span>
+        <button class="btn btn-sm" id="btnCopyNat">Copy Input PDB Path</button>
+      </div>
+    `;
+    document.getElementById("btnCopyNat").onclick = () => copyText(nat.pdb_path, "input protein PDB path");
+  }
+
+  function drawShape(ctx, shape, x, y, r) {
+    ctx.beginPath();
+    if (shape === "circle") {
+      ctx.arc(x, y, r, 0, Math.PI * 2);
+    } else if (shape === "square") {
+      ctx.rect(x - r * 0.9, y - r * 0.9, r * 1.8, r * 1.8);
+    } else if (shape === "diamond") {
+      const d = r * 1.25;
+      ctx.moveTo(x, y - d); ctx.lineTo(x + d, y); ctx.lineTo(x, y + d); ctx.lineTo(x - d, y); ctx.closePath();
+    } else if (shape === "triangle") {
+      const h = r * 1.25;
+      ctx.moveTo(x, y - h); ctx.lineTo(x + h, y + h * 0.85); ctx.lineTo(x - h, y + h * 0.85); ctx.closePath();
+    }
+  }
+
+  function drawStar(ctx, cx, cy, r) {
+    ctx.beginPath();
+    for (let i = 0; i < 10; i++) {
+      const rad = i % 2 === 0 ? r : r * 0.45;
+      const a = (Math.PI / 5) * i - Math.PI / 2;
+      const px = cx + Math.cos(a) * rad, py = cy + Math.sin(a) * rad;
+      if (i === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
+    }
+    ctx.closePath();
+  }
+
+  function renderAll() {
+    renderWtBanner();
+    const g = D.by_slug[state.slug];
+    const nat = D.natives[state.slug];
+    const th = getThresholds();
+    const mKey = state.metric;
+    const xArr = g[mKey];
+    const yArr = g.em;
+
+    const ctrlIdx = [];
+    const famIdx = { 1: [], 2: [], 3: [], 4: [] };
+    const seenMut = new Set();
+
+    for (let i = 0; i < g.n; i++) {
+      if (!state.radii.has(g.r[i])) continue;
+      const f = g.f[i];
+      if (f === 0) {
+        if (th.showCtrl && xArr[i] !== null && yArr[i] !== null) ctrlIdx.push(i);
+        continue;
+      }
+      if (!state.ns.has(g.nt[i])) continue;
+      if (!state.strengths.has(g.s[i])) continue;
+      if (th.hideLC && g.lc[i]) continue;
+      if (th.paretoOnly && !g.tag[i]) continue;
+      if (th.minEm !== null && (g.em[i] === null || g.em[i] < th.minEm)) continue;
+      if (th.minQy !== null && (g.qy[i] === null || g.qy[i] < th.minQy)) continue;
+      if (th.minSol !== null && (g.sol[i] === null || g.sol[i] < th.minSol)) continue;
+      if (th.minDg !== null && (g.dg[i] === null || g.dg[i] < th.minDg)) continue;
+      if (th.minPl !== null && (g.pl[i] === null || g.pl[i] < th.minPl)) continue;
+      if (th.maxMut !== null && g.nm[i] > th.maxMut) continue;
+      if (th.mutSub && !g.mut[i].toUpperCase().includes(th.mutSub)) continue;
+      if (th.uniqueSeq) {
+        const key = `${f}|${g.mut[i]}`;
+        if (seenMut.has(key)) continue;
+        seenMut.add(key);
+      }
+      famIdx[f].push(i);
+    }
+
+    currentFilteredIndices = [...famIdx[1], ...famIdx[2], ...famIdx[3], ...famIdx[4]];
+    document.getElementById("filteredSummary").textContent = `${currentFilteredIndices.length.toLocaleString()} matching designs`;
+
+    // Shared X/Y range across the 4 panes
+    let xmin = Infinity, xmax = -Infinity, ymin = Infinity, ymax = -Infinity;
+    const consider = (x, y) => {
+      if (x !== null && x < xmin) xmin = x;
+      if (x !== null && x > xmax) xmax = x;
+      if (y !== null && y < ymin) ymin = y;
+      if (y !== null && y > ymax) ymax = y;
+    };
+    currentFilteredIndices.forEach(i => consider(xArr[i], yArr[i]));
+    ctrlIdx.forEach(i => consider(xArr[i], yArr[i]));
+    const natX = METRIC_META[mKey].natKey ? nat[METRIC_META[mKey].natKey] : null;
+    consider(natX, nat.em_max);
+
+    const hasX = Number.isFinite(xmin) && Number.isFinite(xmax);
+    if (!hasX) { xmin = 0; xmax = 1; } else { const xp = Math.max(1e-3, (xmax - xmin) * 0.08); xmin -= xp; xmax += xp; }
+    if (!Number.isFinite(ymin)) { ymin = 450; ymax = 600; } else { const yp = Math.max(2, (ymax - ymin) * 0.08); ymin -= yp; ymax += yp; }
+
+    [1, 2, 3, 4].forEach(f => {
+      document.getElementById(`cnt_${f}`).textContent = `${famIdx[f].length.toLocaleString()} designs`;
+      drawPane(f, famIdx[f], ctrlIdx, xArr, yArr, xmin, xmax, ymin, ymax, natX, nat.em_max, hasX);
+    });
+
+    renderTable();
+  }
+
+  function drawPane(famId, indices, ctrlIdx, xArr, yArr, xmin, xmax, ymin, ymax, natX, natY, hasX) {
+    const cv = document.getElementById(`cv_${famId}`);
+    const dpr = window.devicePixelRatio || 1;
+    const rect = cv.getBoundingClientRect();
+    const W = Math.max(260, Math.floor(rect.width));
+    const H = Math.max(240, Math.floor(rect.height));
+    if (cv.width !== W * dpr || cv.height !== H * dpr) {
+      cv.width = W * dpr; cv.height = H * dpr;
+    }
+    const ctx = cv.getContext("2d");
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    ctx.clearRect(0, 0, W, H);
+
+    const pad = { l: 48, r: 14, t: 10, b: 34 };
+    const pw = W - pad.l - pad.r, ph = H - pad.t - pad.b;
+    const sx = v => pad.l + ((v - xmin) / (xmax - xmin)) * pw;
+    const sy = v => pad.t + ph - ((v - ymin) / (ymax - ymin)) * ph;
+    currentAxes[famId] = { pad, W, H, xmin, xmax, ymin, ymax };
+
+    // Grid & ticks
+    ctx.strokeStyle = "#e2e8f0"; ctx.lineWidth = 1;
+    ctx.fillStyle = "#64748b"; ctx.font = "10.5px sans-serif";
+    for (let k = 0; k <= 4; k++) {
+      const gy = pad.t + (ph * k) / 4;
+      const yv = ymax - ((ymax - ymin) * k) / 4;
+      ctx.beginPath(); ctx.moveTo(pad.l, gy); ctx.lineTo(W - pad.r, gy); ctx.stroke();
+      ctx.textAlign = "right"; ctx.textBaseline = "middle";
+      ctx.fillText(yv.toFixed(0), pad.l - 6, gy);
+    }
+    for (let k = 0; k <= 4; k++) {
+      const gx = pad.l + (pw * k) / 4;
+      const xv = xmin + ((xmax - xmin) * k) / 4;
+      ctx.beginPath(); ctx.moveTo(gx, pad.t); ctx.lineTo(gx, H - pad.b); ctx.stroke();
+      ctx.textAlign = "center"; ctx.textBaseline = "top";
+      ctx.fillText(xv.toFixed(METRIC_META[state.metric].dec > 2 ? 2 : 1), gx, H - pad.b + 4);
+    }
+
+    // Axis labels
+    ctx.fillStyle = "#334155"; ctx.font = "11px sans-serif";
+    ctx.textAlign = "center"; ctx.textBaseline = "bottom";
+    ctx.fillText(METRIC_META[state.metric].label, pad.l + pw / 2, H - 2);
+    ctx.save(); ctx.translate(12, pad.t + ph / 2); ctx.rotate(-Math.PI / 2);
+    ctx.textAlign = "center"; ctx.textBaseline = "top";
+    ctx.fillText("em_max (nm)", 0, 0);
+    ctx.restore();
+
+    if (!hasX) {
+      ctx.fillStyle = "#64748b"; ctx.font = "12px sans-serif"; ctx.textAlign = "center";
+      ctx.fillText("Metric pending / unavailable", pad.l + pw / 2, pad.t + ph / 2);
+      currentPoints[famId] = [];
+      return;
+    }
+
+    // Unsteered ctrl background cloud
+    ctx.fillStyle = "rgba(148,163,184,0.28)";
+    for (let k = 0; k < ctrlIdx.length; k++) {
+      const i = ctrlIdx[k];
+      const px = sx(xArr[i]), py = sy(yArr[i]);
+      ctx.beginPath(); ctx.arc(px, py, 2.2, 0, Math.PI * 2); ctx.fill();
+    }
+
+    // WT crosshairs
+    ctx.save(); ctx.setLineDash([4, 3]); ctx.strokeStyle = "rgba(180,83,9,0.55)"; ctx.lineWidth = 1;
+    if (natY !== null) { const py = sy(natY); ctx.beginPath(); ctx.moveTo(pad.l, py); ctx.lineTo(W - pad.r, py); ctx.stroke(); }
+    if (natX !== null) { const px = sx(natX); ctx.beginPath(); ctx.moveTo(px, pad.t); ctx.lineTo(px, H - pad.b); ctx.stroke(); }
+    ctx.restore();
+
+    const g = D.by_slug[state.slug];
+    const st = FAM_STYLE[famId];
+    const [cr, cg, cb] = st.color;
+    const pts = [];
+    const paretoPts = [];
+
+    for (let k = 0; k < indices.length; k++) {
+      const i = indices[k];
+      const xv = xArr[i], yv = yArr[i];
+      if (xv === null || yv === null) continue;
+      const px = sx(xv), py = sy(yv);
+      const rad = S_RAD[g.s[i]] || 3.8;
+      pts.push({ i, px, py, rad });
+      if (g.tag[i]) { paretoPts.push({ i, px, py, rad }); continue; }
+      const alpha = (N_ALPHA[g.nt[i]] || 0.6) * 0.55;
+      ctx.fillStyle = `rgba(${cr},${cg},${cb},${alpha})`;
+      drawShape(ctx, st.shape, px, py, rad);
+      ctx.fill();
+    }
+
+    // Draw shortlisted #Pareto picks on top with crisp dark/gold ring + label
+    paretoPts.forEach(p => {
+      ctx.fillStyle = `rgba(${cr},${cg},${cb},0.98)`;
+      drawShape(ctx, st.shape, p.px, p.py, Math.max(p.rad + 1.2, 5.2));
+      ctx.fill();
+      ctx.strokeStyle = "#111827"; ctx.lineWidth = 1.4; ctx.stroke();
+      ctx.font = "bold 10px sans-serif"; ctx.fillStyle = "#111827"; ctx.textAlign = "left"; ctx.textBaseline = "bottom";
+      ctx.fillText(g.tag[p.i], p.px + 6, p.py - 3);
+    });
+
+    // WT star (Input protein)
+    let starPx = null;
+    if (natX !== null && natY !== null) {
+      const spx = sx(natX), spy = sy(natY);
+      starPx = { px: spx, py: spy };
+      drawStar(ctx, spx, spy, 8.0);
+      ctx.fillStyle = "#facc15"; ctx.fill();
+      ctx.strokeStyle = "#111827"; ctx.lineWidth = 1.2; ctx.stroke();
+    }
+    currentAxes[famId].starPx = starPx;
+
+    // Selected point highlight ring
+    if (state.selectedIdx !== null && g.f[state.selectedIdx] === famId) {
+      const i = state.selectedIdx;
+      if (xArr[i] !== null && yArr[i] !== null) {
+        const px = sx(xArr[i]), py = sy(yArr[i]);
+        ctx.beginPath(); ctx.arc(px, py, 9.5, 0, Math.PI * 2);
+        ctx.strokeStyle = "#f59e0b"; ctx.lineWidth = 2.6; ctx.stroke();
+      }
+    }
+
+    currentPoints[famId] = pts;
+  }
+
+  function findNearest(famId, mx, my) {
+    const pts = currentPoints[famId] || [];
+    let best = null, bestD2 = 144; // 12px radius
+    for (let k = pts.length - 1; k >= 0; k--) {
+      const p = pts[k];
+      const d2 = (p.px - mx) ** 2 + (p.py - my) ** 2;
+      if (d2 < bestD2) { bestD2 = d2; best = p; }
+    }
+    return best;
+  }
+
+  // Hover + Click handlers on all 4 canvases
+  const tooltip = document.getElementById("tooltip");
+  [1, 2, 3, 4].forEach(f => {
+    const cv = document.getElementById(`cv_${f}`);
+    cv.addEventListener("mousemove", (ev) => {
+      const rect = cv.getBoundingClientRect();
+      const mx = ev.clientX - rect.left, my = ev.clientY - rect.top;
+      const sp = currentAxes[f] && currentAxes[f].starPx;
+      if (sp && ((sp.px - mx) ** 2 + (sp.py - my) ** 2) <= 144) {
+        const nat = D.natives[state.slug];
+        tooltip.innerHTML = `
+          <div><strong>★ Input protein (WT native): ${nat.slug}</strong></div>
+          <div>EM: <b>${fmt(nat.em_max,1)} nm</b> | EX: <b>${fmt(nat.ex_max,1)} nm</b> | Stokes: ${fmt(nat.stokes_shift,1)}</div>
+          <div>QY: <b>${fmt(nat.qy,3)}</b> | Bright: ${fmt(nat.brightness,1)} | Sol: <b>${fmt(nat.rp3_prob,3)}</b></div>
+          <div>ΔG whole: <b>${fmt(nat.dg_whole,2)}</b> | pLDDT: <b>${fmt(nat.esmfold_plddt,1)}</b></div>
+          <div style="margin-top:3px;">PDB in tar: <code>${nat.pdb_path}</code></div>
+        `;
+        tooltip.style.display = "block";
+        tooltip.style.left = Math.min(window.innerWidth - 375, ev.clientX + 14) + "px";
+        tooltip.style.top = Math.min(window.innerHeight - 170, ev.clientY + 14) + "px";
+        return;
+      }
+      const hit = findNearest(f, mx, my);
+      if (!hit) { tooltip.style.display = "none"; return; }
+      const g = D.by_slug[state.slug];
+      const nat = D.natives[state.slug];
+      const i = hit.i;
+      const ppath = pdbPathOf(state.slug, g, i);
+      const dEm = nat.em_max !== null && g.em[i] !== null ? ` (${fmtSigned(g.em[i] - nat.em_max, 1)} nm)` : "";
+      tooltip.innerHTML = `
+        <div><strong>${g.tag[i] ? g.tag[i] + " · " : ""}${D.methods[g.m[i]]}</strong> · r=${g.r[i]}Å · s=${g.s[i]} · rep=${g.rep[i]}</div>
+        <div>EM: <b>${fmt(g.em[i],1)} nm</b>${dEm} | EX: <b>${fmt(g.ex[i],1)} nm</b> | Stokes: ${fmt(g.st[i],1)}</div>
+        <div>QY: <b>${fmt(g.qy[i],3)}</b> | Bright: ${fmt(g.br[i],1)} | Sol: <b>${fmt(g.sol[i],3)}</b></div>
+        <div>ΔG: <b>${fmt(g.dg[i],2)}</b> (pocket ${fmt(g.dgp[i],2)}) | pLDDT: <b>${fmt(g.pl[i],1)}</b> | scRMSD: ${fmt(g.rm[i],2)} Å</div>
+        <div>X-res: <b>${g.x[i] || "—"}</b> | #Mut: <b>${g.nm[i]}</b> — ${g.mut[i] || "none"}</div>
+        <div style="margin-top:3px;">PDB: <code>${ppath}</code></div>
+      `;
+      tooltip.style.display = "block";
+      const tx = Math.min(window.innerWidth - 375, ev.clientX + 14);
+      const ty = Math.min(window.innerHeight - 170, ev.clientY + 14);
+      tooltip.style.left = tx + "px";
+      tooltip.style.top = ty + "px";
+    });
+    cv.addEventListener("mouseleave", () => { tooltip.style.display = "none"; });
+    cv.addEventListener("click", (ev) => {
+      const rect = cv.getBoundingClientRect();
+      const hit = findNearest(f, ev.clientX - rect.left, ev.clientY - rect.top);
+      if (hit) {
+        state.selectedIdx = hit.i;
+        renderAll();
+        renderInspector();
+      }
+    });
+  });
+
+  function renderInspector() {
+    const body = document.getElementById("inspectorBody");
+    if (state.selectedIdx === null) {
+      body.innerHTML = `<div style="color:var(--muted);font-size:12px;">Click any dot in the 4 plots (or any row in the table) to inspect its metrics, mutations, sequence, and linked PDB path.</div>`;
+      return;
+    }
+    const g = D.by_slug[state.slug];
+    const nat = D.natives[state.slug];
+    const i = state.selectedIdx;
+    const method = D.methods[g.m[i]];
+    const ppath = pdbPathOf(state.slug, g, i);
+    const pymolCmd = `pymol ${nat.pdb_path} ${ppath}`;
+
+    // Reconstruct mutated sequence from WT + mutations
+    let wtChars = (nat.wt_seq || "").split("");
+    const mutPosSet = new Set();
+    if (g.mut[i]) {
+      g.mut[i].split(",").forEach(tok => {
+        const m = tok.match(/^([A-Z])(\d+)([A-Z])$/);
+        if (m) {
+          const pos = parseInt(m[2], 10) - 1;
+          if (pos >= 0 && pos < wtChars.length) { wtChars[pos] = m[3]; mutPosSet.add(pos); }
+        }
+      });
+    }
+    const seqPlain = wtChars.join("");
+    const seqHtml = wtChars.map((ch, idx) => mutPosSet.has(idx) ? `<span class="seq-mut" title="pos ${idx+1}">${ch}</span>` : ch).join("");
+
+    const inBasket = state.basket.some(b => b.pdb_path === ppath);
+    body.innerHTML = `
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:4px;">
+        <strong>${g.tag[i] ? `<span class="badge badge-pareto">${g.tag[i]}</span> ` : ""}${state.slug}</strong>
+        <button class="btn btn-sm ${inBasket ? "" : "btn-primary"}" id="btnToggleBasket">${inBasket ? "✓ In Basket" : "+ Add to Basket"}</button>
+      </div>
+      <div style="font-size:11.5px;color:var(--muted);margin-bottom:6px;">${method} · radius ${g.r[i]} Å · strength ${g.s[i]} · rep ${g.rep[i]}</div>
+      <div style="font-size:11px;color:var(--muted);">Relative path inside <code>all_designs_pdbs.tar.gz</code>${TAR_DRIVE_URL ? " (download via Drive button above)" : ""}:</div>
+      <div class="pdb-box">${ppath}</div>
+      <div style="display:flex;flex-wrap:wrap;gap:5px;margin-bottom:8px;">
+        <button class="btn btn-sm" id="btnCopyPdb">Copy PDB Path</button>
+        <button class="btn btn-sm" id="btnCopyPymol">Copy PyMOL Cmd</button>
+      </div>
+      <div class="kv">
+        <div class="k">em_max</div><div class="v">${fmt(g.em[i],1)} nm (${fmtSigned(g.em[i] - nat.em_max, 1)} vs WT)</div>
+        <div class="k">ex_max</div><div class="v">${fmt(g.ex[i],1)} nm (${fmtSigned(g.ex[i] - nat.ex_max, 1)} vs WT)</div>
+        <div class="k">Stokes shift</div><div class="v">${fmt(g.st[i],1)} nm</div>
+        <div class="k">Quantum Yield</div><div class="v">${fmt(g.qy[i],3)} (${fmtSigned(g.qy[i] - nat.qy, 3)} vs WT)</div>
+        <div class="k">Brightness</div><div class="v">${fmt(g.br[i],1)} mM⁻¹cm⁻¹</div>
+        <div class="k">Solubility (RP3)</div><div class="v">${fmt(g.sol[i],3)}</div>
+        <div class="k">ESM3ΔG whole</div><div class="v">${fmt(g.dg[i],2)} kcal/mol (${fmtSigned(g.dg[i] - nat.dg_whole, 2)})</div>
+        <div class="k">ESM3ΔG pocket</div><div class="v">${fmt(g.dgp[i],2)} kcal/mol</div>
+        <div class="k">ESMFold pLDDT</div><div class="v">${fmt(g.pl[i],1)} (pocket ${fmt(g.plp[i],1)})</div>
+        <div class="k">ESMFold scRMSD</div><div class="v">${fmt(g.rm[i],2)} Å</div>
+        <div class="k">Chromophore X</div><div class="v">${g.x[i] || "—"}</div>
+        <div class="k">Mutations (${g.nm[i]})</div><div class="v">${g.mut[i] || "none"}</div>
+      </div>
+      <div style="display:flex;justify-content:space-between;align-items:center;margin:6px 0 3px 0;">
+        <span style="font-size:11.5px;color:var(--muted);">Full Sequence (mutated positions highlighted)</span>
+        <button class="btn btn-sm" id="btnCopySeq">Copy Seq</button>
+      </div>
+      <div class="seq-box">${seqHtml || "—"}</div>
+    `;
+    document.getElementById("btnCopyPdb").onclick = () => copyText(ppath, "PDB path");
+    document.getElementById("btnCopyPymol").onclick = () => copyText(pymolCmd, "PyMOL command");
+    document.getElementById("btnCopySeq").onclick = () => copyText(seqPlain, "sequence");
+    document.getElementById("btnToggleBasket").onclick = () => {
+      const idx = state.basket.findIndex(b => b.pdb_path === ppath);
+      if (idx >= 0) state.basket.splice(idx, 1);
+      else state.basket.push({
+        slug: state.slug, tag: g.tag[i], method, radius: g.r[i], strength: g.s[i], rep: g.rep[i],
+        em_max: g.em[i], ex_max: g.ex[i], qy: g.qy[i], brightness: g.br[i], rp3_prob: g.sol[i],
+        dg_whole: g.dg[i], esmfold_plddt: g.pl[i], sc_rmsd: g.rm[i], x_design: g.x[i],
+        n_mutations: g.nm[i], mutations: g.mut[i], pdb_path: ppath, seq: seqPlain
+      });
+      renderBasket();
+      renderInspector();
+    };
+  }
+
+  function renderBasket() {
+    document.getElementById("basketCount").textContent = state.basket.length;
+    const el = document.getElementById("basketList");
+    if (!state.basket.length) {
+      el.innerHTML = `No designs bookmarked yet. Click "+ Add to Basket" on any inspected candidate.`;
+      return;
+    }
+    el.innerHTML = state.basket.map((b, idx) => `
+      <div style="border-bottom:1px solid var(--border);padding:5px 0;display:flex;justify-content:space-between;gap:6px;align-items:flex-start;">
+        <div>
+          <b>${b.slug}</b> ${b.tag ? `<span class="badge badge-pareto">${b.tag}</span>` : ""} · EM ${fmt(b.em_max,1)} · QY ${fmt(b.qy,2)} · ${b.n_mutations} muts<br/>
+          <span style="font-family:monospace;font-size:10.5px;color:#2563eb;word-break:break-all;">${b.pdb_path}</span>
+        </div>
+        <button class="btn btn-sm" data-rm="${idx}">×</button>
+      </div>
+    `).join("");
+    el.querySelectorAll("button[data-rm]").forEach(btn => {
+      btn.onclick = () => { state.basket.splice(Number(btn.dataset.rm), 1); renderBasket(); renderInspector(); };
+    });
+  }
+
+  function renderTable() {
+    const g = D.by_slug[state.slug];
+    const col = state.sortCol;
+    const desc = state.sortDesc ? -1 : 1;
+    const arr = currentFilteredIndices.slice().sort((a, b) => {
+      let va = col === "m" ? D.methods[g.m[a]] : g[col][a];
+      let vb = col === "m" ? D.methods[g.m[b]] : g[col][b];
+      if (va === null || va === "") return 1;
+      if (vb === null || vb === "") return -1;
+      if (typeof va === "string") return va.localeCompare(vb) * desc;
+      return (va - vb) * desc;
+    }).slice(0, 150);
+
+    const tbody = document.getElementById("tblBody");
+    tbody.innerHTML = arr.map(i => {
+      const ppath = pdbPathOf(state.slug, g, i);
+      const sel = i === state.selectedIdx ? ' class="selected"' : "";
+      return `<tr data-idx="${i}"${sel}>
+        <td>${g.tag[i] ? `<span class="badge badge-pareto">${g.tag[i]}</span>` : ""}</td>
+        <td>${D.methods[g.m[i]]}</td>
+        <td>${g.r[i]}</td>
+        <td>${g.s[i]}</td>
+        <td><b>${fmt(g.em[i],1)}</b></td>
+        <td>${fmt(g.ex[i],1)}</td>
+        <td>${fmt(g.qy[i],3)}</td>
+        <td>${fmt(g.sol[i],3)}</td>
+        <td>${fmt(g.dg[i],2)}</td>
+        <td>${fmt(g.pl[i],1)}</td>
+        <td>${g.nm[i]}</td>
+        <td style="max-width:170px;overflow:hidden;text-overflow:ellipsis;" title="${g.mut[i]}">${g.mut[i]}</td>
+        <td style="font-family:monospace;font-size:10.5px;">${ppath}</td>
+      </tr>`;
+    }).join("");
+    tbody.querySelectorAll("tr").forEach(tr => {
+      tr.onclick = () => {
+        state.selectedIdx = Number(tr.dataset.idx);
+        renderAll();
+        renderInspector();
+      };
+    });
+  }
+
+  function downloadCsv(filename, rows, cols) {
+    const esc = v => {
+      const s = v === null || v === undefined ? "" : String(v);
+      return /[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
+    };
+    const lines = [cols.join(",")].concat(rows.map(r => cols.map(c => esc(r[c])).join(",")));
+    const blob = new Blob([lines.join("\n")], { type: "text/csv;charset=utf-8" });
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(blob); a.download = filename; a.click();
+    URL.revokeObjectURL(a.href);
+  }
+
+  document.getElementById("btnClearBasket").onclick = () => { state.basket = []; renderBasket(); renderInspector(); };
+  document.getElementById("btnExportBasket").onclick = () => {
+    if (!state.basket.length) { showToast("Basket is empty — add candidates first"); return; }
+    downloadCsv("wetlab_basket.csv", state.basket, [
+      "slug","tag","method","radius","strength","rep","em_max","ex_max","qy","brightness",
+      "rp3_prob","dg_whole","esmfold_plddt","sc_rmsd","x_design","n_mutations","mutations","pdb_path","seq"
+    ]);
+  };
+  document.getElementById("btnExportFiltered").onclick = () => {
+    const g = D.by_slug[state.slug];
+    const rows = currentFilteredIndices.map(i => ({
+      slug: state.slug, tag: g.tag[i], method: D.methods[g.m[i]], radius: g.r[i], strength: g.s[i], rep: g.rep[i],
+      em_max: g.em[i], ex_max: g.ex[i], qy: g.qy[i], brightness: g.br[i], rp3_prob: g.sol[i],
+      dg_whole: g.dg[i], esmfold_plddt: g.pl[i], sc_rmsd: g.rm[i], x_design: g.x[i],
+      n_mutations: g.nm[i], mutations: g.mut[i], pdb_path: pdbPathOf(state.slug, g, i)
+    }));
+    downloadCsv(`${state.slug}_filtered_designs.csv`, rows, [
+      "slug","tag","method","radius","strength","rep","em_max","ex_max","qy","brightness",
+      "rp3_prob","dg_whole","esmfold_plddt","sc_rmsd","x_design","n_mutations","mutations","pdb_path"
+    ]);
+  };
+
+  window.addEventListener("resize", () => renderAll());
+  renderAll();
+  renderInspector();
+})();
+</script>
+</body>
+</html>

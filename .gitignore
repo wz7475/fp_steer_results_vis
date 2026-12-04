@@ -1,0 +1,4 @@
+*.tar.gz
+pdbs/
+all_designs_index.csv.gz
+.DS_Store
