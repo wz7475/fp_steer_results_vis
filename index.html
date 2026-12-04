@@ -114,9 +114,22 @@
     <div class="check-row" style="flex-direction:column;gap:5px;">
       <label><input type="checkbox" id="chkHideLC" checked> Hide low-complexity sequences</label>
       <label><input type="checkbox" id="chkShowCtrl" checked> Show unsteered ctrl cloud (grey)</label>
-      <label><input type="checkbox" id="chkParetoOnly"> Show shortlisted #Pareto picks only</label>
       <label><input type="checkbox" id="chkUniqueSeq"> Deduplicate identical sequences</label>
     </div>
+
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-top:12px;">
+      <h2 style="margin:0;">Highlight ≥ Input (WT)</h2>
+      <span style="font-size:11px;">
+        <a href="#" id="lnkHlAll" style="color:var(--accent);text-decoration:none;">All</a> ·
+        <a href="#" id="lnkHlNone" style="color:var(--muted);text-decoration:none;">Clear</a>
+      </span>
+    </div>
+    <div style="font-size:11px;color:var(--muted);margin:2px 0 5px 0;">Check any properties to highlight designs not worse than WT (<span id="hlCount">off</span>)</div>
+    <div class="check-row" id="chkHlProps" style="flex-direction:column;gap:4px;"></div>
+    <div class="check-row" style="margin-top:2px;">
+      <label><input type="checkbox" id="chkHlOnly"> Show highlighted only</label>
+    </div>
+
     <button class="btn" id="btnResetFilters" style="width:100%;margin-top:4px;">Reset Filters</button>
   </div>
 
@@ -130,14 +143,8 @@
       <span><strong style="color:#0d9488;">◆</strong> SAE feat (QY-orth)</span>
       <span><strong style="color:#dc2626;">▲</strong> Neuron (plain)</span>
       <span><strong style="color:#9333ea;">■</strong> Neuron (QY-orth)</span>
-      <span>Shade = <em>n</em> (darker = larger n) · Size = strength (0.25–1.75) · Dark ring + #tag = Pareto pick</span>
+      <span>Shade = <em>n</em> (darker = larger n) · Size = strength (0.25–1.75) · <strong style="color:#d97706;">◎</strong> Gold ring = ≥ WT (checked properties)</span>
     </div>
-    <details style="margin-bottom:8px;font-size:11.5px;color:var(--muted);background:#fff;border:1px solid var(--border);border-radius:6px;padding:5px 9px;">
-      <summary style="cursor:pointer;font-weight:600;color:var(--text);">How #1–#16 Pareto-optimal picks are chosen</summary>
-      <div style="margin-top:5px;line-height:1.45;">
-        Per parent protein and method family (4 picks × 4 families = <code>#1–#16</code>): non-low-complexity designs are deduplicated by sequence and screened with gentle viability floors relative to the input protein (<code>QY ≥ max(0.25, WT−0.25)</code>, <code>Solubility ≥ 0.35</code>, <code>ΔG ≥ WT−2.0</code>, <code>pLDDT ≥ WT−10</code>). We then take the <strong>5-objective non-dominated Pareto frontier</strong> maximizing <code>(em_max, QY, Solubility, ΔG_whole, pLDDT)</code> simultaneously (equivalent to maximizing improvement Δ over the input protein; <code>ex_max</code> is tracked neutrally and not maximized). From that frontier, we select the #1 highest-<code>em_max</code> design plus the top 3 balanced designs by weighted z-score (<code>2.2·EM + 1.1·QY + 0.7·Sol + 0.9·ΔG + 0.9·pLDDT</code>).
-      </div>
-    </details>
     <div class="panes-grid" id="panesGrid">
       <div class="pane-card"><div class="pane-hdr"><span style="color:#2563eb;">● SAE features (plain)</span><span class="cnt" id="cnt_1"></span></div><canvas class="plot" id="cv_1" data-fam="1"></canvas></div>
       <div class="pane-card"><div class="pane-hdr"><span style="color:#0d9488;">◆ SAE features (QY-orth)</span><span class="cnt" id="cnt_2"></span></div><canvas class="plot" id="cv_2" data-fam="2"></canvas></div>
@@ -154,7 +161,7 @@
         <table>
           <thead>
             <tr>
-              <th data-sort="tag">#</th>
+              <th data-sort="hl" title="Passes all checked ≥ WT highlight properties">≥WT</th>
               <th data-sort="m">Method</th>
               <th data-sort="r">r (Å)</th>
               <th data-sort="s">s</th>
@@ -234,12 +241,23 @@
     st:  { label: "Stokes Shift (nm)", natKey: "stokes_shift", dec: 1 },
   };
 
+  const HL_PROPS = [
+    { key: "em",  natKey: "em_max",        label: "EM ≥ WT (red-shift)" },
+    { key: "qy",  natKey: "qy",            label: "QY ≥ WT" },
+    { key: "sol", natKey: "rp3_prob",      label: "Solubility (RP3) ≥ WT" },
+    { key: "dg",  natKey: "dg_whole",      label: "Stability (ΔG) ≥ WT" },
+    { key: "pl",  natKey: "esmfold_plddt", label: "Foldability (pLDDT) ≥ WT" },
+    { key: "br",  natKey: "brightness",    label: "Brightness ≥ WT" },
+    { key: "st",  natKey: "stokes_shift",  label: "Stokes shift ≥ WT" },
+  ];
+
   let state = {
     slug: D.slugs[0],
     metric: "qy",
     radii: new Set([3, 4, 5, 6, 8, 10]),
     ns: new Set(ALL_NS),
     strengths: new Set([0.25, 0.75, 1.25, 1.5, 1.75]),
+    hlProps: new Set(),
     selectedIdx: null,
     sortCol: "em",
     sortDesc: true,
@@ -248,6 +266,7 @@
 
   let currentPoints = { 1: [], 2: [], 3: [], 4: [] };
   let currentFilteredIndices = [];
+  let currentHighlightSet = new Set();
   let currentAxes = {};
 
   function showToast(msg) {
@@ -305,9 +324,37 @@
   makeCheckboxes("chkN", ALL_NS, state.ns, v => `${v}`);
   makeCheckboxes("chkStrength", [0.25, 0.75, 1.25, 1.5, 1.75], state.strengths, v => `${v}`);
 
+  // Optional ≥ WT highlight checkboxes (unchecked by default)
+  const hlEl = document.getElementById("chkHlProps");
+  HL_PROPS.forEach(p => {
+    const lbl = document.createElement("label");
+    const cb = document.createElement("input");
+    cb.type = "checkbox"; cb.checked = false; cb.value = p.key;
+    cb.addEventListener("change", () => {
+      if (cb.checked) state.hlProps.add(p.key); else state.hlProps.delete(p.key);
+      renderAll();
+    });
+    lbl.appendChild(cb);
+    lbl.appendChild(document.createTextNode(" " + p.label));
+    hlEl.appendChild(lbl);
+  });
+  document.getElementById("lnkHlAll").addEventListener("click", (e) => {
+    e.preventDefault();
+    HL_PROPS.forEach(p => state.hlProps.add(p.key));
+    hlEl.querySelectorAll("input").forEach(cb => cb.checked = true);
+    renderAll();
+  });
+  document.getElementById("lnkHlNone").addEventListener("click", (e) => {
+    e.preventDefault();
+    state.hlProps.clear();
+    hlEl.querySelectorAll("input").forEach(cb => cb.checked = false);
+    document.getElementById("chkHlOnly").checked = false;
+    renderAll();
+  });
+
   selSlug.addEventListener("change", () => { state.slug = selSlug.value; state.selectedIdx = null; renderAll(); renderInspector(); });
   document.getElementById("selMetric").addEventListener("change", (e) => { state.metric = e.target.value; renderAll(); });
-  ["fMinEm","fMinQy","fMinSol","fMinDg","fMinPl","fMaxMut","fMutSearch","chkHideLC","chkShowCtrl","chkParetoOnly","chkUniqueSeq"].forEach(id => {
+  ["fMinEm","fMinQy","fMinSol","fMinDg","fMinPl","fMaxMut","fMutSearch","chkHideLC","chkShowCtrl","chkUniqueSeq","chkHlOnly"].forEach(id => {
     document.getElementById(id).addEventListener("input", renderAll);
     document.getElementById(id).addEventListener("change", renderAll);
   });
@@ -315,12 +362,14 @@
     ["fMinEm","fMinQy","fMinSol","fMinDg","fMinPl","fMaxMut","fMutSearch"].forEach(id => document.getElementById(id).value = "");
     document.getElementById("chkHideLC").checked = true;
     document.getElementById("chkShowCtrl").checked = true;
-    document.getElementById("chkParetoOnly").checked = false;
     document.getElementById("chkUniqueSeq").checked = false;
+    document.getElementById("chkHlOnly").checked = false;
     state.radii = new Set([3,4,5,6,8,10]);
     state.ns = new Set(ALL_NS);
     state.strengths = new Set([0.25,0.75,1.25,1.5,1.75]);
+    state.hlProps.clear();
     document.querySelectorAll("#chkRadii input, #chkN input, #chkStrength input").forEach(cb => cb.checked = true);
+    document.querySelectorAll("#chkHlProps input").forEach(cb => cb.checked = false);
     renderAll();
   });
 
@@ -342,9 +391,20 @@
       mutSub: document.getElementById("fMutSearch").value.trim().toUpperCase(),
       hideLC: document.getElementById("chkHideLC").checked,
       showCtrl: document.getElementById("chkShowCtrl").checked,
-      paretoOnly: document.getElementById("chkParetoOnly").checked,
       uniqueSeq: document.getElementById("chkUniqueSeq").checked,
+      hlOnly: document.getElementById("chkHlOnly").checked,
     };
+  }
+
+  function passesHighlight(g, nat, i) {
+    if (state.hlProps.size === 0) return false;
+    for (const p of HL_PROPS) {
+      if (!state.hlProps.has(p.key)) continue;
+      const wtv = nat[p.natKey];
+      const dv = g[p.key][i];
+      if (wtv === null || wtv === undefined || dv === null || dv === undefined || dv < wtv) return false;
+    }
+    return true;
   }
 
   function renderWtBanner() {
@@ -403,6 +463,8 @@
     const ctrlIdx = [];
     const famIdx = { 1: [], 2: [], 3: [], 4: [] };
     const seenMut = new Set();
+    const hlSet = new Set();
+    const hlActive = state.hlProps.size > 0;
 
     for (let i = 0; i < g.n; i++) {
       if (!state.radii.has(g.r[i])) continue;
@@ -414,7 +476,6 @@
       if (!state.ns.has(g.nt[i])) continue;
       if (!state.strengths.has(g.s[i])) continue;
       if (th.hideLC && g.lc[i]) continue;
-      if (th.paretoOnly && !g.tag[i]) continue;
       if (th.minEm !== null && (g.em[i] === null || g.em[i] < th.minEm)) continue;
       if (th.minQy !== null && (g.qy[i] === null || g.qy[i] < th.minQy)) continue;
       if (th.minSol !== null && (g.sol[i] === null || g.sol[i] < th.minSol)) continue;
@@ -427,11 +488,18 @@
         if (seenMut.has(key)) continue;
         seenMut.add(key);
       }
+      const isHl = hlActive && passesHighlight(g, nat, i);
+      if (hlActive && th.hlOnly && !isHl) continue;
+      if (isHl) hlSet.add(i);
       famIdx[f].push(i);
     }
 
+    currentHighlightSet = hlSet;
     currentFilteredIndices = [...famIdx[1], ...famIdx[2], ...famIdx[3], ...famIdx[4]];
-    document.getElementById("filteredSummary").textContent = `${currentFilteredIndices.length.toLocaleString()} matching designs`;
+    document.getElementById("hlCount").textContent = hlActive ? `${hlSet.size.toLocaleString()} match` : "off";
+    document.getElementById("filteredSummary").textContent = hlActive
+      ? `${currentFilteredIndices.length.toLocaleString()} matching designs (${hlSet.size.toLocaleString()} highlighted ≥ WT)`
+      : `${currentFilteredIndices.length.toLocaleString()} matching designs`;
 
     // Shared X/Y range across the 4 panes
     let xmin = Infinity, xmax = -Infinity, ymin = Infinity, ymax = -Infinity;
@@ -451,7 +519,10 @@
     if (!Number.isFinite(ymin)) { ymin = 450; ymax = 600; } else { const yp = Math.max(2, (ymax - ymin) * 0.08); ymin -= yp; ymax += yp; }
 
     [1, 2, 3, 4].forEach(f => {
-      document.getElementById(`cnt_${f}`).textContent = `${famIdx[f].length.toLocaleString()} designs`;
+      const fHl = hlActive ? famIdx[f].filter(i => hlSet.has(i)).length : 0;
+      document.getElementById(`cnt_${f}`).textContent = hlActive
+        ? `${famIdx[f].length.toLocaleString()} (${fHl.toLocaleString()} ≥ WT)`
+        : `${famIdx[f].length.toLocaleString()} designs`;
       drawPane(f, famIdx[f], ctrlIdx, xArr, yArr, xmin, xmax, ymin, ymax, natX, nat.em_max, hasX);
     });
 
@@ -528,8 +599,9 @@
     const g = D.by_slug[state.slug];
     const st = FAM_STYLE[famId];
     const [cr, cg, cb] = st.color;
+    const hlActive = state.hlProps.size > 0;
     const pts = [];
-    const paretoPts = [];
+    const hlPts = [];
 
     for (let k = 0; k < indices.length; k++) {
       const i = indices[k];
@@ -538,21 +610,22 @@
       const px = sx(xv), py = sy(yv);
       const rad = S_RAD[g.s[i]] || 3.8;
       pts.push({ i, px, py, rad });
-      if (g.tag[i]) { paretoPts.push({ i, px, py, rad }); continue; }
-      const alpha = (N_ALPHA[g.nt[i]] || 0.6) * 0.55;
-      ctx.fillStyle = `rgba(${cr},${cg},${cb},${alpha})`;
+      if (hlActive && currentHighlightSet.has(i)) { hlPts.push({ i, px, py, rad }); continue; }
+      const baseAlpha = (N_ALPHA[g.nt[i]] || 0.6) * (hlActive ? 0.22 : 0.55);
+      ctx.fillStyle = `rgba(${cr},${cg},${cb},${baseAlpha})`;
       drawShape(ctx, st.shape, px, py, rad);
       ctx.fill();
     }
 
-    // Draw shortlisted #Pareto picks on top with crisp dark/gold ring + label
-    paretoPts.forEach(p => {
-      ctx.fillStyle = `rgba(${cr},${cg},${cb},0.98)`;
-      drawShape(ctx, st.shape, p.px, p.py, Math.max(p.rad + 1.2, 5.2));
+    // Draw highlighted (≥ WT) designs on top with crisp gold ring + full opacity
+    hlPts.forEach(p => {
+      const hr = Math.max(p.rad + 0.8, 4.4);
+      ctx.beginPath(); ctx.arc(p.px, p.py, hr + 2.2, 0, Math.PI * 2);
+      ctx.strokeStyle = "#f59e0b"; ctx.lineWidth = 1.6; ctx.stroke();
+      ctx.fillStyle = `rgba(${cr},${cg},${cb},0.96)`;
+      drawShape(ctx, st.shape, p.px, p.py, hr);
       ctx.fill();
-      ctx.strokeStyle = "#111827"; ctx.lineWidth = 1.4; ctx.stroke();
-      ctx.font = "bold 10px sans-serif"; ctx.fillStyle = "#111827"; ctx.textAlign = "left"; ctx.textBaseline = "bottom";
-      ctx.fillText(g.tag[p.i], p.px + 6, p.py - 3);
+      ctx.strokeStyle = "#111827"; ctx.lineWidth = 0.8; ctx.stroke();
     });
 
     // WT star (Input protein)
@@ -619,8 +692,9 @@
       const i = hit.i;
       const ppath = pdbPathOf(state.slug, g, i);
       const dEm = nat.em_max !== null && g.em[i] !== null ? ` (${fmtSigned(g.em[i] - nat.em_max, 1)} nm)` : "";
+      const hlBadge = currentHighlightSet.has(i) ? `<span style="color:#facc15;">◎ ≥WT · </span>` : "";
       tooltip.innerHTML = `
-        <div><strong>${g.tag[i] ? g.tag[i] + " · " : ""}${D.methods[g.m[i]]}</strong> · r=${g.r[i]}Å · s=${g.s[i]} · rep=${g.rep[i]}</div>
+        <div><strong>${hlBadge}${D.methods[g.m[i]]}</strong> · r=${g.r[i]}Å · s=${g.s[i]} · rep=${g.rep[i]}</div>
         <div>EM: <b>${fmt(g.em[i],1)} nm</b>${dEm} | EX: <b>${fmt(g.ex[i],1)} nm</b> | Stokes: ${fmt(g.st[i],1)}</div>
         <div>QY: <b>${fmt(g.qy[i],3)}</b> | Bright: ${fmt(g.br[i],1)} | Sol: <b>${fmt(g.sol[i],3)}</b></div>
         <div>ΔG: <b>${fmt(g.dg[i],2)}</b> (pocket ${fmt(g.dgp[i],2)}) | pLDDT: <b>${fmt(g.pl[i],1)}</b> | scRMSD: ${fmt(g.rm[i],2)} Å</div>
@@ -674,9 +748,10 @@
     const seqHtml = wtChars.map((ch, idx) => mutPosSet.has(idx) ? `<span class="seq-mut" title="pos ${idx+1}">${ch}</span>` : ch).join("");
 
     const inBasket = state.basket.some(b => b.pdb_path === ppath);
+    const isHl = currentHighlightSet.has(i);
     body.innerHTML = `
       <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:4px;">
-        <strong>${g.tag[i] ? `<span class="badge badge-pareto">${g.tag[i]}</span> ` : ""}${state.slug}</strong>
+        <strong>${isHl ? `<span class="badge badge-pareto">≥WT</span> ` : ""}${state.slug}</strong>
         <button class="btn btn-sm ${inBasket ? "" : "btn-primary"}" id="btnToggleBasket">${inBasket ? "✓ In Basket" : "+ Add to Basket"}</button>
       </div>
       <div style="font-size:11.5px;color:var(--muted);margin-bottom:6px;">${method} · radius ${g.r[i]} Å · strength ${g.s[i]} · rep ${g.rep[i]}</div>
@@ -713,7 +788,7 @@
       const idx = state.basket.findIndex(b => b.pdb_path === ppath);
       if (idx >= 0) state.basket.splice(idx, 1);
       else state.basket.push({
-        slug: state.slug, tag: g.tag[i], method, radius: g.r[i], strength: g.s[i], rep: g.rep[i],
+        slug: state.slug, method, radius: g.r[i], strength: g.s[i], rep: g.rep[i],
         em_max: g.em[i], ex_max: g.ex[i], qy: g.qy[i], brightness: g.br[i], rp3_prob: g.sol[i],
         dg_whole: g.dg[i], esmfold_plddt: g.pl[i], sc_rmsd: g.rm[i], x_design: g.x[i],
         n_mutations: g.nm[i], mutations: g.mut[i], pdb_path: ppath, seq: seqPlain
@@ -733,7 +808,7 @@
     el.innerHTML = state.basket.map((b, idx) => `
       <div style="border-bottom:1px solid var(--border);padding:5px 0;display:flex;justify-content:space-between;gap:6px;align-items:flex-start;">
         <div>
-          <b>${b.slug}</b> ${b.tag ? `<span class="badge badge-pareto">${b.tag}</span>` : ""} · EM ${fmt(b.em_max,1)} · QY ${fmt(b.qy,2)} · ${b.n_mutations} muts<br/>
+          <b>${b.slug}</b> · EM ${fmt(b.em_max,1)} · QY ${fmt(b.qy,2)} · ${b.n_mutations} muts<br/>
           <span style="font-family:monospace;font-size:10.5px;color:#2563eb;word-break:break-all;">${b.pdb_path}</span>
         </div>
         <button class="btn btn-sm" data-rm="${idx}">×</button>
@@ -749,8 +824,8 @@
     const col = state.sortCol;
     const desc = state.sortDesc ? -1 : 1;
     const arr = currentFilteredIndices.slice().sort((a, b) => {
-      let va = col === "m" ? D.methods[g.m[a]] : g[col][a];
-      let vb = col === "m" ? D.methods[g.m[b]] : g[col][b];
+      let va = col === "m" ? D.methods[g.m[a]] : (col === "hl" ? (currentHighlightSet.has(a) ? 1 : 0) : g[col][a]);
+      let vb = col === "m" ? D.methods[g.m[b]] : (col === "hl" ? (currentHighlightSet.has(b) ? 1 : 0) : g[col][b]);
       if (va === null || va === "") return 1;
       if (vb === null || vb === "") return -1;
       if (typeof va === "string") return va.localeCompare(vb) * desc;
@@ -762,7 +837,7 @@
       const ppath = pdbPathOf(state.slug, g, i);
       const sel = i === state.selectedIdx ? ' class="selected"' : "";
       return `<tr data-idx="${i}"${sel}>
-        <td>${g.tag[i] ? `<span class="badge badge-pareto">${g.tag[i]}</span>` : ""}</td>
+        <td>${currentHighlightSet.has(i) ? `<span class="badge badge-pareto">≥WT</span>` : ""}</td>
         <td>${D.methods[g.m[i]]}</td>
         <td>${g.r[i]}</td>
         <td>${g.s[i]}</td>
@@ -802,20 +877,20 @@
   document.getElementById("btnExportBasket").onclick = () => {
     if (!state.basket.length) { showToast("Basket is empty — add candidates first"); return; }
     downloadCsv("wetlab_basket.csv", state.basket, [
-      "slug","tag","method","radius","strength","rep","em_max","ex_max","qy","brightness",
+      "slug","method","radius","strength","rep","em_max","ex_max","qy","brightness",
       "rp3_prob","dg_whole","esmfold_plddt","sc_rmsd","x_design","n_mutations","mutations","pdb_path","seq"
     ]);
   };
   document.getElementById("btnExportFiltered").onclick = () => {
     const g = D.by_slug[state.slug];
     const rows = currentFilteredIndices.map(i => ({
-      slug: state.slug, tag: g.tag[i], method: D.methods[g.m[i]], radius: g.r[i], strength: g.s[i], rep: g.rep[i],
+      slug: state.slug, ge_wt_highlighted: currentHighlightSet.has(i) ? 1 : 0, method: D.methods[g.m[i]], radius: g.r[i], strength: g.s[i], rep: g.rep[i],
       em_max: g.em[i], ex_max: g.ex[i], qy: g.qy[i], brightness: g.br[i], rp3_prob: g.sol[i],
       dg_whole: g.dg[i], esmfold_plddt: g.pl[i], sc_rmsd: g.rm[i], x_design: g.x[i],
       n_mutations: g.nm[i], mutations: g.mut[i], pdb_path: pdbPathOf(state.slug, g, i)
     }));
     downloadCsv(`${state.slug}_filtered_designs.csv`, rows, [
-      "slug","tag","method","radius","strength","rep","em_max","ex_max","qy","brightness",
+      "slug","ge_wt_highlighted","method","radius","strength","rep","em_max","ex_max","qy","brightness",
       "rp3_prob","dg_whole","esmfold_plddt","sc_rmsd","x_design","n_mutations","mutations","pdb_path"
     ]);
   };
