@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-<title>EM Steering — Wet-Lab Candidate Explorer</title>
+<title>FP Steering — Wet-Lab Candidate Explorer</title>
 <style>
   :root {
     --bg: #f8fafc; --card: #ffffff; --border: #e2e8f0; --text: #0f172a; --muted: #475569;
@@ -13,7 +13,10 @@
   body { margin: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; background: var(--bg); color: var(--text); font-size: 13px; }
   header { background: #0f172a; color: #f8fafc; padding: 12px 20px; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; }
   header h1 { margin: 0; font-size: 16px; font-weight: 700; letter-spacing: -0.01em; }
-  header .sub { color: #94a3b8; font-size: 12px; }
+  header .sub { color: #94a3b8; font-size: 12px; margin-top: 2px; }
+  .round-picker { display: inline-flex; align-items: center; gap: 6px; background: #1e293b; border: 1px solid #334155; border-radius: 6px; padding: 3px 8px; }
+  .round-picker label { font-size: 11.5px; color: #cbd5e1; font-weight: 600; white-space: nowrap; }
+  .round-picker select { width: auto; min-width: 240px; padding: 4px 8px; background: #0f172a; color: #f8fafc; border: 1px solid #475569; border-radius: 4px; font-size: 12px; font-weight: 600; cursor: pointer; }
   .layout { display: grid; grid-template-columns: 270px 1fr 330px; gap: 12px; padding: 12px; max-width: 1920px; margin: 0 auto; }
   @media (max-width: 1280px) { .layout { grid-template-columns: 250px 1fr; } .inspector-col { grid-column: 1 / -1; } }
   .card { background: var(--card); border: 1px solid var(--border); border-radius: 8px; padding: 12px; box-shadow: 0 1px 2px rgba(15,23,42,0.04); }
@@ -30,14 +33,18 @@
   .pane-hdr { display: flex; justify-content: space-between; align-items: center; margin-bottom: 4px; font-weight: 700; font-size: 12.5px; }
   .pane-hdr .cnt { font-weight: 500; font-size: 11px; color: var(--muted); }
   canvas.plot { width: 100%; height: 290px; display: block; cursor: crosshair; }
-  .tooltip { position: fixed; pointer-events: none; z-index: 9999; background: rgba(15, 23, 42, 0.96); color: #f8fafc; padding: 9px 11px; border-radius: 6px; font-size: 11.5px; line-height: 1.45; max-width: 360px; box-shadow: 0 8px 24px rgba(0,0,0,0.28); display: none; }
+  .tooltip { position: fixed; pointer-events: none; z-index: 9999; background: rgba(15, 23, 42, 0.96); color: #f8fafc; padding: 9px 11px; border-radius: 6px; font-size: 11.5px; line-height: 1.45; max-width: 380px; box-shadow: 0 8px 24px rgba(0,0,0,0.28); display: none; }
   .tooltip code { color: #93c5fd; font-size: 11px; word-break: break-all; }
   .btn { display: inline-flex; align-items: center; justify-content: center; gap: 4px; padding: 5px 9px; border-radius: 5px; border: 1px solid #cbd5e1; background: #fff; color: var(--text); font-size: 12px; font-weight: 600; cursor: pointer; text-decoration: none; }
   .btn:hover { background: #f1f5f9; }
   .btn-primary { background: var(--accent); border-color: var(--accent); color: #fff; }
   .btn-primary:hover { background: #1d4ed8; }
+  .btn-drive-cif { background: #fef9c3; border-color: #eab308; color: #713f12; }
+  .btn-drive-cif:hover { background: #fef08a; }
+  .btn-drive-fasta { background: #e0f2fe; border-color: #38bdf8; color: #0c4a6e; }
+  .btn-drive-fasta:hover { background: #bae6fd; }
   .btn-sm { padding: 3px 7px; font-size: 11.5px; }
-  .kv { display: grid; grid-template-columns: 110px 1fr; gap: 3px 8px; font-size: 12px; margin: 6px 0; }
+  .kv { display: grid; grid-template-columns: 116px 1fr; gap: 3px 8px; font-size: 12px; margin: 6px 0; }
   .kv .k { color: var(--muted); }
   .kv .v { font-weight: 600; word-break: break-word; }
   .pdb-box { background: #f1f5f9; border: 1px solid #cbd5e1; border-radius: 5px; padding: 7px 8px; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 11px; word-break: break-all; margin: 6px 0; }
@@ -51,18 +58,27 @@
   .table-wrap { max-height: 290px; overflow: auto; border: 1px solid var(--border); border-radius: 6px; margin-top: 10px; }
   .badge { display: inline-block; padding: 1px 5px; border-radius: 4px; font-size: 10.5px; font-weight: 700; }
   .badge-pareto { background: #fef9c3; color: #854d0e; border: 1px solid #eab308; }
+  .badge-em { background: #fee2e2; color: #991b1b; border: 1px solid #fca5a5; }
+  .badge-ex { background: #ede9fe; color: #5b21b6; border: 1px solid #c4b5fd; }
   .legend-bar { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; font-size: 11.5px; color: var(--muted); margin-bottom: 8px; }
   .toast { position: fixed; bottom: 16px; right: 16px; background: #0f172a; color: #fff; padding: 8px 14px; border-radius: 6px; font-size: 12px; display: none; z-index: 9999; }
+  .loading-banner { display: none; padding: 14px 16px; margin-bottom: 10px; background: #eff6ff; border: 1px solid #93c5fd; color: #1e40af; border-radius: 6px; font-weight: 600; font-size: 12.5px; }
+  .hidden { display: none !important; }
 </style>
 </head>
 <body>
 <header>
   <div>
-    <h1>EM Steering — Wet-Lab Candidate Explorer</h1>
-    <div class="sub">Hover any dot (or ★ input protein) to inspect metrics &amp; relative PDB path · Click a dot to pin, copy PyMOL command, or add to wet-lab basket</div>
+    <h1>FP Steering — Wet-Lab Candidate Explorer</h1>
+    <div class="sub" id="hdrSub">Loading dataset…</div>
   </div>
   <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
-    <a class="btn" id="btnDriveTar" href="#" target="_blank" rel="noopener noreferrer" style="background:#fef9c3;border-color:#eab308;color:#713f12;">⬇ Download PDBs (.tar.gz on Drive)</a>
+    <div class="round-picker">
+      <label for="selRound">Round:</label>
+      <select id="selRound"></select>
+    </div>
+    <a class="btn btn-drive-cif hidden" id="btnDriveCif" href="#" target="_blank" rel="noopener noreferrer">⬇ Download CIFs (.tar.gz)</a>
+    <a class="btn btn-drive-fasta hidden" id="btnDriveFasta" href="#" target="_blank" rel="noopener noreferrer">⬇ Download FASTAs (.tar.gz)</a>
     <button class="btn" id="btnExportFiltered">Export Filtered CSV</button>
     <button class="btn btn-primary" id="btnExportBasket">Export Wet-Lab Basket (<span id="basketCount">0</span>)</button>
   </div>
@@ -71,25 +87,27 @@
 <div class="layout">
   <!-- LEFT CONTROLS -->
   <div class="card">
-    <h2>Protein &amp; Axis</h2>
+    <h2>Protein &amp; Axes</h2>
     <label class="field">Parent Protein (WT Scaffold)
       <select id="selSlug"></select>
     </label>
-    <label class="field">X-Axis Side-Effect Metric (Y = em_max)
-      <select id="selMetric">
-        <option value="qy">Quantum Yield (QY)</option>
+    <label class="field" id="yMetricWrap">Y-Axis Target Metric
+      <select id="selYMetric">
+        <option value="em">Emission max — em_max (nm)</option>
         <option value="ex">Excitation max — ex_max (nm)</option>
-        <option value="sol">Solubility (RP3Net)</option>
-        <option value="dg">Stability — ESM3ΔG whole (kcal/mol)</option>
-        <option value="dgp">Pocket Stability — ESM3ΔG pocket (kcal/mol)</option>
-        <option value="pl">Foldability — ESMFold pLDDT</option>
-        <option value="rm">Self-Consistency — ESMFold scRMSD (Å)</option>
         <option value="br">Brightness (QY × ε / 1000)</option>
-        <option value="st">Stokes Shift (em − ex, nm)</option>
       </select>
+    </label>
+    <label class="field">X-Axis Metric
+      <select id="selMetric"></select>
     </label>
 
     <h2 style="margin-top:12px;">Steering Setup Filters</h2>
+    <div id="objFilterWrap" class="hidden">
+      <div style="font-size:11.5px;color:var(--muted);">Steering Objective</div>
+      <div class="check-row" id="chkObj"></div>
+    </div>
+
     <div style="font-size:11.5px;color:var(--muted);">Editable Radius (Å)</div>
     <div class="check-row" id="chkRadii"></div>
 
@@ -103,8 +121,10 @@
     <div class="grid2">
       <label class="field">Min em_max (nm)<input type="number" id="fMinEm" step="1" placeholder="any"></label>
       <label class="field">Min QY<input type="number" id="fMinQy" step="0.05" placeholder="any"></label>
-      <label class="field">Min Solubility<input type="number" id="fMinSol" step="0.05" placeholder="any"></label>
-      <label class="field">Min ΔG whole<input type="number" id="fMinDg" step="0.2" placeholder="any"></label>
+      <label class="field" id="wrapMinSol">Min Solubility<input type="number" id="fMinSol" step="0.05" placeholder="any"></label>
+      <label class="field" id="wrapMinDg">Min ΔG whole<input type="number" id="fMinDg" step="0.2" placeholder="any"></label>
+      <label class="field hidden" id="wrapMinBr">Min Brightness<input type="number" id="fMinBr" step="5" placeholder="any"></label>
+      <label class="field hidden" id="wrapMinDpl">Min ΔpLDDT<input type="number" id="fMinDpl" step="1" placeholder="any"></label>
       <label class="field">Min pLDDT<input type="number" id="fMinPl" step="2" placeholder="any"></label>
       <label class="field">Max # Mutations<input type="number" id="fMaxMut" step="1" placeholder="any"></label>
     </div>
@@ -135,47 +155,24 @@
 
   <!-- CENTER PLOTS + TABLE -->
   <div>
+    <div class="loading-banner" id="loadingBanner">Loading round dataset…</div>
     <div class="wt-banner" id="wtBanner"></div>
-    <div class="legend-bar">
-      <span style="background:#fefce8;border:1px solid #eab308;border-radius:4px;padding:1px 6px;color:#854d0e;"><strong style="color:#ca8a04;font-size:13px;">★</strong> <strong>Input protein (WT native)</strong></span>
-      <span><strong style="color:#94a3b8;">●</strong> Unsteered ctrl</span>
-      <span><strong style="color:#2563eb;">●</strong> SAE feat (plain)</span>
-      <span><strong style="color:#0d9488;">◆</strong> SAE feat (QY-orth)</span>
-      <span><strong style="color:#dc2626;">▲</strong> Neuron (plain)</span>
-      <span><strong style="color:#9333ea;">■</strong> Neuron (QY-orth)</span>
-      <span>Shade = <em>n</em> (darker = larger n) · Size = strength (0.25–1.75) · <strong style="color:#d97706;">◎</strong> Gold ring = ≥ WT (checked properties)</span>
-    </div>
+    <div class="legend-bar" id="legendBar"></div>
     <div class="panes-grid" id="panesGrid">
-      <div class="pane-card"><div class="pane-hdr"><span style="color:#2563eb;">● SAE features (plain)</span><span class="cnt" id="cnt_1"></span></div><canvas class="plot" id="cv_1" data-fam="1"></canvas></div>
-      <div class="pane-card"><div class="pane-hdr"><span style="color:#0d9488;">◆ SAE features (QY-orth)</span><span class="cnt" id="cnt_2"></span></div><canvas class="plot" id="cv_2" data-fam="2"></canvas></div>
-      <div class="pane-card"><div class="pane-hdr"><span style="color:#dc2626;">▲ Neurons (plain)</span><span class="cnt" id="cnt_3"></span></div><canvas class="plot" id="cv_3" data-fam="3"></canvas></div>
-      <div class="pane-card"><div class="pane-hdr"><span style="color:#9333ea;">■ Neurons (QY-orth)</span><span class="cnt" id="cnt_4"></span></div><canvas class="plot" id="cv_4" data-fam="4"></canvas></div>
+      <div class="pane-card" id="pane_1"><div class="pane-hdr"><span style="color:#2563eb;">● SAE features (plain)</span><span class="cnt" id="cnt_1"></span></div><canvas class="plot" id="cv_1" data-fam="1"></canvas></div>
+      <div class="pane-card" id="pane_2"><div class="pane-hdr"><span style="color:#0d9488;">◆ SAE features (QY-orth)</span><span class="cnt" id="cnt_2"></span></div><canvas class="plot" id="cv_2" data-fam="2"></canvas></div>
+      <div class="pane-card" id="pane_3"><div class="pane-hdr"><span style="color:#dc2626;">▲ Neurons (plain)</span><span class="cnt" id="cnt_3"></span></div><canvas class="plot" id="cv_3" data-fam="3"></canvas></div>
+      <div class="pane-card" id="pane_4"><div class="pane-hdr"><span style="color:#9333ea;">■ Neurons (QY-orth)</span><span class="cnt" id="cnt_4"></span></div><canvas class="plot" id="cv_4" data-fam="4"></canvas></div>
     </div>
 
     <div class="card" style="margin-top:10px;">
       <div style="display:flex;justify-content:space-between;align-items:center;">
-        <h2 style="margin:0;">Top Filtered Designs (sorted by <span id="sortLabel">em_max ↓</span> — showing up to 150)</h2>
+        <h2 style="margin:0;">Top Filtered Designs (sorted by <span id="sortLabel">em ↓</span> — showing up to 150)</h2>
         <span id="filteredSummary" style="font-size:11.5px;color:var(--muted);"></span>
       </div>
       <div class="table-wrap">
         <table>
-          <thead>
-            <tr>
-              <th data-sort="hl" title="Passes all checked ≥ WT highlight properties">≥WT</th>
-              <th data-sort="m">Method</th>
-              <th data-sort="r">r (Å)</th>
-              <th data-sort="s">s</th>
-              <th data-sort="em">EM (nm)</th>
-              <th data-sort="ex">EX (nm)</th>
-              <th data-sort="qy">QY</th>
-              <th data-sort="sol">Sol</th>
-              <th data-sort="dg">ΔG</th>
-              <th data-sort="pl">pLDDT</th>
-              <th data-sort="nm">#Mut</th>
-              <th>Mutations</th>
-              <th>PDB Path</th>
-            </tr>
-          </thead>
+          <thead id="tblHead"></thead>
           <tbody id="tblBody"></tbody>
         </table>
       </div>
@@ -187,7 +184,7 @@
     <div class="card" id="inspectorCard">
       <h2>Selected Design Inspector</h2>
       <div id="inspectorBody" style="color:var(--muted);font-size:12px;">
-        Click any dot in the 4 plots (or any row in the table) to inspect its metrics, mutations, sequence, and linked PDB path.
+        Click any dot in the plots (or any row in the table) to inspect its metrics, mutations, sequence, and linked structure path.
       </div>
     </div>
     <div class="card">
@@ -205,58 +202,84 @@
 <div class="tooltip" id="tooltip"></div>
 <div class="toast" id="toast"></div>
 
-<script src="explorer_data.js"></script>
 <script>
 (function() {
-  // Paste your Google Drive link to all_designs_pdbs.tar.gz here (or pass --tar-drive-url when generating):
-  const TAR_DRIVE_URL = "";
-  const D = window.WETLAB_DATA;
-  const driveBtn = document.getElementById("btnDriveTar");
-  if (TAR_DRIVE_URL) {
-    driveBtn.href = TAR_DRIVE_URL;
-  } else {
-    driveBtn.style.display = "none";
-  }
-  const FAM_STYLE = {
-    1: { key: "feat_plain", label: "SAE feat (plain)", color: [37, 99, 235], shape: "circle" },
-    2: { key: "feat_orth", label: "SAE feat (QY-orth)", color: [13, 148, 136], shape: "diamond" },
-    3: { key: "neuron_plain", label: "Neuron (plain)", color: [220, 38, 38], shape: "triangle" },
-    4: { key: "neuron_orth", label: "Neuron (QY-orth)", color: [147, 51, 234], shape: "square" },
+  const ROUNDS = {
+    "2": {
+      key: "2",
+      optionLabel: "Round 2 (Final) — Red CatLock (EM+EX, 61,898 ESMFolded)",
+      script: "explorer_data_r2.js",
+      subtitle: "Round 2 (Final): 15 red/orange FPs · catalytic lock (T62/R96/E222) · EM & EX steering · 61,898 QC-valid ESMFolded designs",
+      cifDriveUrl: "https://drive.google.com/file/d/1AmsfrHKTaOBA-Da9HWRdjThuIFcXSbMN/view?usp=drivesdk",
+      fastaDriveUrl: "https://drive.google.com/file/d/1mnyakdLnaYBM52SSO6-TGS3GyJXATokn/view?usp=drivesdk",
+      cifArchiveLabel: "round2_catlock_cifs.tar.gz",
+      fastaArchiveLabel: "round2_catlock_fastas.tar.gz",
+    },
+    "1": {
+      key: "1",
+      optionLabel: "Round 1 — Baseline EM Steering (Blue/Cyan/Green)",
+      script: "explorer_data.js",
+      subtitle: "Round 1: 12 blue/cyan/green FPs · EM steering · Hover any dot (or ★ input protein) to inspect metrics & relative PDB path",
+      cifDriveUrl: "",
+      fastaDriveUrl: "",
+      cifArchiveLabel: "all_designs_pdbs.tar.gz",
+      fastaArchiveLabel: "",
+    },
   };
-  const ALL_NS = (D.n_values && D.n_values.length) ? D.n_values : [48, 96, 192];
-  const N_ALPHA = {};
-  ALL_NS.forEach((nv, idx) => {
-    N_ALPHA[nv] = ALL_NS.length === 1 ? 0.92 : (0.28 + (0.70 * idx) / (ALL_NS.length - 1));
-  });
-  const S_RAD = { 0.25: 2.8, 0.75: 3.8, 1.25: 4.8, 1.5: 5.8, 1.75: 6.8 };
-  const METRIC_META = {
-    qy:  { label: "Quantum Yield (QY)", natKey: "qy", dec: 3 },
-    ex:  { label: "ex_max (nm)", natKey: "ex_max", dec: 1 },
-    sol: { label: "Solubility (RP3Net)", natKey: "rp3_prob", dec: 3 },
-    dg:  { label: "ESM3ΔG whole (kcal/mol)", natKey: "dg_whole", dec: 2 },
-    dgp: { label: "ESM3ΔG pocket (kcal/mol)", natKey: null, dec: 2 },
-    pl:  { label: "ESMFold pLDDT", natKey: "esmfold_plddt", dec: 1 },
-    rm:  { label: "ESMFold scRMSD (Å)", natKey: null, dec: 2 },
-    br:  { label: "Brightness (QY×ε/1000)", natKey: "brightness", dec: 1 },
-    st:  { label: "Stokes Shift (nm)", natKey: "stokes_shift", dec: 1 },
+  const DEFAULT_ROUND = "2";
+
+  window.WETLAB_ROUNDS = window.WETLAB_ROUNDS || {};
+  const loadedScripts = new Set();
+
+  const FAM_STYLE = {
+    1: { key: "feat_plain", label: "SAE feat (plain)", color: [37, 99, 235], shape: "circle", sym: "●", hex: "#2563eb" },
+    2: { key: "feat_orth", label: "SAE feat (QY-orth)", color: [13, 148, 136], shape: "diamond", sym: "◆", hex: "#0d9488" },
+    3: { key: "neuron_plain", label: "Neuron (plain)", color: [220, 38, 38], shape: "triangle", sym: "▲", hex: "#dc2626" },
+    4: { key: "neuron_orth", label: "Neuron (QY-orth)", color: [147, 51, 234], shape: "square", sym: "■", hex: "#9333ea" },
   };
 
-  const HL_PROPS = [
+  const METRIC_META = {
+    em:  { label: "em_max (nm)", optLabel: "Emission max — em_max (nm)", natKey: "em_max", dec: 1 },
+    qy:  { label: "Quantum Yield (QY)", optLabel: "Quantum Yield (QY)", natKey: "qy", dec: 3 },
+    ex:  { label: "ex_max (nm)", optLabel: "Excitation max — ex_max (nm)", natKey: "ex_max", dec: 1 },
+    br:  { label: "Brightness (QY×ε/1000)", optLabel: "Brightness (QY × ε / 1000)", natKey: "brightness", dec: 1 },
+    st:  { label: "Stokes Shift (nm)", optLabel: "Stokes Shift (em − ex, nm)", natKey: "stokes_shift", dec: 1 },
+    sol: { label: "Solubility (RP3Net)", optLabel: "Solubility (RP3Net)", natKey: "rp3_prob", dec: 3 },
+    dg:  { label: "ESM3ΔG whole (kcal/mol)", optLabel: "Stability — ESM3ΔG whole (kcal/mol)", natKey: "dg_whole", dec: 2 },
+    dgp: { label: "ESM3ΔG pocket (kcal/mol)", optLabel: "Pocket Stability — ESM3ΔG pocket (kcal/mol)", natKey: null, dec: 2 },
+    pl:  { label: "ESMFold pLDDT", optLabel: "Foldability — ESMFold pLDDT", natKey: "esmfold_plddt", dec: 1 },
+    dpl: { label: "ΔpLDDT vs WT", optLabel: "Foldability ΔpLDDT vs WT", natKey: null, dec: 2 },
+    rm:  { label: "ESMFold scRMSD (Å)", optLabel: "Self-Consistency — ESMFold scRMSD (Å)", natKey: null, dec: 2 },
+    crm: { label: "Catalytic RMSD (Å)", optLabel: "Catalytic RMSD (Å)", natKey: null, dec: 2 },
+    prm: { label: "Pocket RMSD (Å)", optLabel: "Pocket RMSD (Å)", natKey: null, dec: 2 },
+  };
+
+  const ALL_HL_PROPS = [
     { key: "em",  natKey: "em_max",        label: "EM ≥ WT (red-shift)" },
+    { key: "ex",  natKey: "ex_max",        label: "EX ≥ WT (red-shift)", r2Only: true },
     { key: "qy",  natKey: "qy",            label: "QY ≥ WT" },
-    { key: "sol", natKey: "rp3_prob",      label: "Solubility (RP3) ≥ WT" },
-    { key: "dg",  natKey: "dg_whole",      label: "Stability (ΔG) ≥ WT" },
+    { key: "sol", natKey: "rp3_prob",      label: "Solubility (RP3) ≥ WT", needSol: true },
+    { key: "dg",  natKey: "dg_whole",      label: "Stability (ΔG) ≥ WT", needDg: true },
     { key: "pl",  natKey: "esmfold_plddt", label: "Foldability (pLDDT) ≥ WT" },
     { key: "br",  natKey: "brightness",    label: "Brightness ≥ WT" },
     { key: "st",  natKey: "stokes_shift",  label: "Stokes shift ≥ WT" },
   ];
 
+  let D = null;
+  let ACTIVE_FAMS = [1, 2, 3, 4];
+  let N_ALPHA = {};
+  let S_RAD_FN = () => 3.8;
+  let ACTIVE_HL_PROPS = [];
+
   let state = {
-    slug: D.slugs[0],
+    round: DEFAULT_ROUND,
+    slug: null,
+    yMetric: "em",
     metric: "qy",
-    radii: new Set([3, 4, 5, 6, 8, 10]),
-    ns: new Set(ALL_NS),
-    strengths: new Set([0.25, 0.75, 1.25, 1.5, 1.75]),
+    objectives: new Set([0, 1]),
+    radii: new Set(),
+    ns: new Set(),
+    strengths: new Set(),
     hlProps: new Set(),
     selectedIdx: null,
     sortCol: "em",
@@ -286,31 +309,81 @@
       showToast("Copied " + label);
     }
   }
-  function pdbPathOf(slug, g, i) {
-    return `pdbs/${slug}/${D.methods[g.m[i]]}/r${g.r[i]}_s${g.s[i]}_rep${g.rep[i]}.pdb`;
-  }
   function fmt(v, dec=2) { return (v === null || v === undefined || Number.isNaN(v)) ? "—" : Number(v).toFixed(dec); }
   function fmtSigned(v, dec=2) {
     if (v === null || v === undefined || Number.isNaN(v)) return "—";
     const n = Number(v); return (n >= 0 ? "+" : "") + n.toFixed(dec);
   }
+  function fmtMult(v) { return String(Number(v)); }
+  function isRound2() { return D && D.path_mode === "round2_cif"; }
+  function objLabel(g, i) { return g.obj ? (g.obj[i] === 0 ? "em" : "ex") : "em"; }
 
-  // Build initial controls
-  const selSlug = document.getElementById("selSlug");
-  D.slugs.forEach(sl => {
+  function structPathOf(slug, g, i) {
+    if (isRound2()) {
+      const obj = g.obj[i] === 0 ? "em" : "ex";
+      return `cifs/${slug}/${obj}/${D.methods[g.m[i]]}/r${g.r[i]}_s${fmtMult(g.s[i])}_rep${g.rep[i]}.cif.gz`;
+    }
+    return `pdbs/${slug}/${D.methods[g.m[i]]}/r${g.r[i]}_s${g.s[i]}_rep${g.rep[i]}.pdb`;
+  }
+
+  function normalizeRound1(raw) {
+    return Object.assign({}, raw, {
+      round_key: "1",
+      radii: [3, 4, 5, 6, 8, 10],
+      strengths: [0.25, 0.75, 1.25, 1.5, 1.75],
+      objectives: null,
+      active_fams: [1, 2, 3, 4],
+      has_sol: true,
+      has_dg: true,
+      has_cat_rmsd: false,
+      path_mode: "round1_pdb",
+    });
+  }
+
+  function loadRoundScript(roundKey) {
+    return new Promise((resolve, reject) => {
+      if (window.WETLAB_ROUNDS[roundKey]) { resolve(window.WETLAB_ROUNDS[roundKey]); return; }
+      if (roundKey === "1" && window.WETLAB_DATA) {
+        window.WETLAB_ROUNDS["1"] = normalizeRound1(window.WETLAB_DATA);
+        resolve(window.WETLAB_ROUNDS["1"]);
+        return;
+      }
+      const cfg = ROUNDS[roundKey];
+      if (!cfg) { reject(new Error("Unknown round: " + roundKey)); return; }
+      const sc = document.createElement("script");
+      sc.src = cfg.script;
+      sc.onload = () => {
+        loadedScripts.add(cfg.script);
+        if (roundKey === "1" && window.WETLAB_DATA && !window.WETLAB_ROUNDS["1"]) {
+          window.WETLAB_ROUNDS["1"] = normalizeRound1(window.WETLAB_DATA);
+        }
+        if (!window.WETLAB_ROUNDS[roundKey]) {
+          reject(new Error("Dataset not registered after loading " + cfg.script));
+          return;
+        }
+        resolve(window.WETLAB_ROUNDS[roundKey]);
+      };
+      sc.onerror = () => reject(new Error("Failed to load " + cfg.script));
+      document.body.appendChild(sc);
+    });
+  }
+
+  // Build round selector dropdown
+  const selRound = document.getElementById("selRound");
+  ["2", "1"].forEach(rk => {
     const opt = document.createElement("option");
-    const nat = D.natives[sl];
-    opt.value = sl;
-    opt.textContent = `${sl} (WT EM ${fmt(nat.em_max, 0)} nm, QY ${fmt(nat.qy, 2)})`;
-    selSlug.appendChild(opt);
+    opt.value = rk;
+    opt.textContent = ROUNDS[rk].optionLabel;
+    selRound.appendChild(opt);
   });
 
   function makeCheckboxes(containerId, vals, setRef, fmtFn) {
     const el = document.getElementById(containerId);
+    el.innerHTML = "";
     vals.forEach(v => {
       const lbl = document.createElement("label");
       const cb = document.createElement("input");
-      cb.type = "checkbox"; cb.checked = true; cb.value = v;
+      cb.type = "checkbox"; cb.checked = setRef.has(v); cb.value = v;
       cb.addEventListener("change", () => {
         if (cb.checked) setRef.add(v); else setRef.delete(v);
         renderAll();
@@ -320,74 +393,270 @@
       el.appendChild(lbl);
     });
   }
-  makeCheckboxes("chkRadii", [3, 4, 5, 6, 8, 10], state.radii, v => `${v}Å`);
-  makeCheckboxes("chkN", ALL_NS, state.ns, v => `${v}`);
-  makeCheckboxes("chkStrength", [0.25, 0.75, 1.25, 1.5, 1.75], state.strengths, v => `${v}`);
 
-  // Optional ≥ WT highlight checkboxes (unchecked by default)
-  const hlEl = document.getElementById("chkHlProps");
-  HL_PROPS.forEach(p => {
-    const lbl = document.createElement("label");
-    const cb = document.createElement("input");
-    cb.type = "checkbox"; cb.checked = false; cb.value = p.key;
-    cb.addEventListener("change", () => {
-      if (cb.checked) state.hlProps.add(p.key); else state.hlProps.delete(p.key);
-      renderAll();
+  function rebuildControlsForRound() {
+    const cfg = ROUNDS[state.round];
+    document.getElementById("hdrSub").textContent = cfg.subtitle;
+
+    // Drive download links
+    const btnCif = document.getElementById("btnDriveCif");
+    const btnFasta = document.getElementById("btnDriveFasta");
+    if (cfg.cifDriveUrl && !cfg.cifDriveUrl.startsWith("__")) {
+      btnCif.href = cfg.cifDriveUrl;
+      btnCif.classList.remove("hidden");
+    } else {
+      btnCif.classList.add("hidden");
+    }
+    if (cfg.fastaDriveUrl && !cfg.fastaDriveUrl.startsWith("__")) {
+      btnFasta.href = cfg.fastaDriveUrl;
+      btnFasta.classList.remove("hidden");
+    } else {
+      btnFasta.classList.add("hidden");
+    }
+
+    // Active families & pane visibility
+    ACTIVE_FAMS = (D.active_fams && D.active_fams.length) ? D.active_fams : [1, 2, 3, 4];
+    [1, 2, 3, 4].forEach(f => {
+      const pane = document.getElementById(`pane_${f}`);
+      pane.classList.toggle("hidden", !ACTIVE_FAMS.includes(f));
     });
-    lbl.appendChild(cb);
-    lbl.appendChild(document.createTextNode(" " + p.label));
-    hlEl.appendChild(lbl);
+
+    // n-alpha and strength radius mapping
+    const allNs = (D.n_values && D.n_values.length) ? D.n_values : [48, 96, 192];
+    N_ALPHA = {};
+    allNs.forEach((nv, idx) => {
+      N_ALPHA[nv] = allNs.length === 1 ? 0.92 : (0.30 + (0.68 * idx) / (allNs.length - 1));
+    });
+    const allStrengths = D.strengths || [0.25, 0.75, 1.25, 1.5, 1.75];
+    const sMin = Math.min(...allStrengths), sMax = Math.max(...allStrengths);
+    S_RAD_FN = (sv) => sMax > sMin ? (2.8 + ((sv - sMin) / (sMax - sMin)) * 3.6) : 4.2;
+
+    // Legend bar
+    const famLegend = ACTIVE_FAMS.map(f => {
+      const st = FAM_STYLE[f];
+      return `<span><strong style="color:${st.hex};">${st.sym}</strong> ${st.label}</span>`;
+    }).join("");
+    document.getElementById("legendBar").innerHTML = `
+      <span style="background:#fefce8;border:1px solid #eab308;border-radius:4px;padding:1px 6px;color:#854d0e;"><strong style="color:#ca8a04;font-size:13px;">★</strong> <strong>Input protein (WT native)</strong></span>
+      <span><strong style="color:#94a3b8;">●</strong> Unsteered ctrl</span>
+      ${famLegend}
+      <span>Shade = <em>n</em> (darker = larger n) · Size = strength (${sMin}–${sMax}) · <strong style="color:#d97706;">◎</strong> Gold ring = ≥ WT</span>
+    `;
+
+    // Slugs
+    const selSlug = document.getElementById("selSlug");
+    selSlug.innerHTML = "";
+    D.slugs.forEach(sl => {
+      const opt = document.createElement("option");
+      const nat = D.natives[sl];
+      const aggTag = nat.agg ? `, ${nat.agg}` : "";
+      opt.value = sl;
+      opt.textContent = `${sl} (WT EM ${fmt(nat.em_max, 0)} nm, QY ${fmt(nat.qy, 2)}${aggTag})`;
+      selSlug.appendChild(opt);
+    });
+    state.slug = D.slugs[0];
+    selSlug.value = state.slug;
+
+    // X-Axis metric options
+    const xKeys = isRound2()
+      ? ["qy", "br", "ex", "em", "st", "pl", "dpl", "rm", "crm", "prm"]
+      : ["qy", "ex", "sol", "dg", "dgp", "pl", "rm", "br", "st"];
+    const selMetric = document.getElementById("selMetric");
+    selMetric.innerHTML = "";
+    xKeys.forEach(k => {
+      const opt = document.createElement("option");
+      opt.value = k;
+      opt.textContent = METRIC_META[k].optLabel;
+      selMetric.appendChild(opt);
+    });
+    state.metric = isRound2() ? "br" : "qy";
+    selMetric.value = state.metric;
+
+    // Y-Axis selector
+    state.yMetric = "em";
+    document.getElementById("selYMetric").value = "em";
+
+    // Objective filter (Round 2 only)
+    const objWrap = document.getElementById("objFilterWrap");
+    if (D.objectives && D.objectives.length) {
+      objWrap.classList.remove("hidden");
+      state.objectives = new Set([0, 1]);
+      makeCheckboxes("chkObj", [0, 1], state.objectives, v => v === 0 ? "EM steering" : "EX steering");
+    } else {
+      objWrap.classList.add("hidden");
+      state.objectives = new Set([0, 1]);
+    }
+
+    // Radii, n, Strengths
+    state.radii = new Set(D.radii || [3, 4, 5, 6, 8, 10]);
+    state.ns = new Set(allNs);
+    state.strengths = new Set(allStrengths);
+    makeCheckboxes("chkRadii", D.radii || [3, 4, 5, 6, 8, 10], state.radii, v => `${v}Å`);
+    makeCheckboxes("chkN", allNs, state.ns, v => `${v}`);
+    makeCheckboxes("chkStrength", allStrengths, state.strengths, v => `${v}`);
+
+    // Threshold inputs visibility
+    document.getElementById("wrapMinSol").classList.toggle("hidden", !D.has_sol);
+    document.getElementById("wrapMinDg").classList.toggle("hidden", !D.has_dg);
+    document.getElementById("wrapMinBr").classList.toggle("hidden", !isRound2());
+    document.getElementById("wrapMinDpl").classList.toggle("hidden", !isRound2());
+    ["fMinEm","fMinQy","fMinSol","fMinDg","fMinBr","fMinDpl","fMinPl","fMaxMut","fMutSearch"].forEach(id => {
+      document.getElementById(id).value = "";
+    });
+    document.getElementById("chkHideLC").checked = true;
+    document.getElementById("chkShowCtrl").checked = true;
+    document.getElementById("chkUniqueSeq").checked = false;
+    document.getElementById("chkHlOnly").checked = false;
+
+    // Highlight ≥ WT checkboxes
+    ACTIVE_HL_PROPS = ALL_HL_PROPS.filter(p => {
+      if (p.needSol && !D.has_sol) return false;
+      if (p.needDg && !D.has_dg) return false;
+      if (p.r2Only && !isRound2()) return false;
+      return true;
+    });
+    state.hlProps = new Set();
+    const hlEl = document.getElementById("chkHlProps");
+    hlEl.innerHTML = "";
+    ACTIVE_HL_PROPS.forEach(p => {
+      const lbl = document.createElement("label");
+      const cb = document.createElement("input");
+      cb.type = "checkbox"; cb.checked = false; cb.value = p.key;
+      cb.addEventListener("change", () => {
+        if (cb.checked) state.hlProps.add(p.key); else state.hlProps.delete(p.key);
+        renderAll();
+      });
+      lbl.appendChild(cb);
+      lbl.appendChild(document.createTextNode(" " + p.label));
+      hlEl.appendChild(lbl);
+    });
+
+    // Rebuild table header for active round
+    rebuildTableHeader();
+    state.selectedIdx = null;
+    state.sortCol = "em";
+    state.sortDesc = true;
+    document.getElementById("sortLabel").textContent = "em ↓";
+  }
+
+  function rebuildTableHeader() {
+    const thead = document.getElementById("tblHead");
+    if (isRound2()) {
+      thead.innerHTML = `<tr>
+        <th data-sort="hl" title="Passes all checked ≥ WT highlight properties">≥WT</th>
+        <th data-sort="obj">Obj</th>
+        <th data-sort="m">Method</th>
+        <th data-sort="r">r (Å)</th>
+        <th data-sort="s">s</th>
+        <th data-sort="em">EM (nm)</th>
+        <th data-sort="ex">EX (nm)</th>
+        <th data-sort="qy">QY</th>
+        <th data-sort="br">Br</th>
+        <th data-sort="pl">pLDDT</th>
+        <th data-sort="dpl">ΔpLDDT</th>
+        <th data-sort="crm">CatRMSD</th>
+        <th data-sort="nm">#Mut</th>
+        <th>Mutations</th>
+        <th>CIF Path</th>
+      </tr>`;
+    } else {
+      thead.innerHTML = `<tr>
+        <th data-sort="hl" title="Passes all checked ≥ WT highlight properties">≥WT</th>
+        <th data-sort="m">Method</th>
+        <th data-sort="r">r (Å)</th>
+        <th data-sort="s">s</th>
+        <th data-sort="em">EM (nm)</th>
+        <th data-sort="ex">EX (nm)</th>
+        <th data-sort="qy">QY</th>
+        <th data-sort="sol">Sol</th>
+        <th data-sort="dg">ΔG</th>
+        <th data-sort="pl">pLDDT</th>
+        <th data-sort="nm">#Mut</th>
+        <th>Mutations</th>
+        <th>PDB Path</th>
+      </tr>`;
+    }
+    thead.querySelectorAll("th[data-sort]").forEach(th => {
+      th.addEventListener("click", () => {
+        const col = th.getAttribute("data-sort");
+        if (state.sortCol === col) state.sortDesc = !state.sortDesc;
+        else { state.sortCol = col; state.sortDesc = (col !== "nm" && col !== "m" && col !== "crm"); }
+        document.getElementById("sortLabel").textContent = `${col} ${state.sortDesc ? "↓" : "↑"}`;
+        renderTable();
+      });
+    });
+  }
+
+  async function switchRound(roundKey) {
+    const banner = document.getElementById("loadingBanner");
+    banner.textContent = `Loading ${ROUNDS[roundKey].optionLabel}…`;
+    banner.style.display = "block";
+    try {
+      const data = await loadRoundScript(roundKey);
+      D = data;
+      state.round = roundKey;
+      selRound.value = roundKey;
+      rebuildControlsForRound();
+      banner.style.display = "none";
+      renderAll();
+      renderInspector();
+    } catch (err) {
+      banner.textContent = "Error loading dataset: " + err.message;
+      console.error(err);
+    }
+  }
+
+  selRound.addEventListener("change", () => switchRound(selRound.value));
+  document.getElementById("selSlug").addEventListener("change", (e) => {
+    state.slug = e.target.value; state.selectedIdx = null; renderAll(); renderInspector();
   });
+  document.getElementById("selMetric").addEventListener("change", (e) => { state.metric = e.target.value; renderAll(); });
+  document.getElementById("selYMetric").addEventListener("change", (e) => { state.yMetric = e.target.value; renderAll(); });
+  ["fMinEm","fMinQy","fMinSol","fMinDg","fMinBr","fMinDpl","fMinPl","fMaxMut","fMutSearch","chkHideLC","chkShowCtrl","chkUniqueSeq","chkHlOnly"].forEach(id => {
+    document.getElementById(id).addEventListener("input", renderAll);
+    document.getElementById(id).addEventListener("change", renderAll);
+  });
+
   document.getElementById("lnkHlAll").addEventListener("click", (e) => {
     e.preventDefault();
-    HL_PROPS.forEach(p => state.hlProps.add(p.key));
-    hlEl.querySelectorAll("input").forEach(cb => cb.checked = true);
+    ACTIVE_HL_PROPS.forEach(p => state.hlProps.add(p.key));
+    document.querySelectorAll("#chkHlProps input").forEach(cb => cb.checked = true);
     renderAll();
   });
   document.getElementById("lnkHlNone").addEventListener("click", (e) => {
     e.preventDefault();
     state.hlProps.clear();
-    hlEl.querySelectorAll("input").forEach(cb => cb.checked = false);
+    document.querySelectorAll("#chkHlProps input").forEach(cb => cb.checked = false);
     document.getElementById("chkHlOnly").checked = false;
     renderAll();
   });
 
-  selSlug.addEventListener("change", () => { state.slug = selSlug.value; state.selectedIdx = null; renderAll(); renderInspector(); });
-  document.getElementById("selMetric").addEventListener("change", (e) => { state.metric = e.target.value; renderAll(); });
-  ["fMinEm","fMinQy","fMinSol","fMinDg","fMinPl","fMaxMut","fMutSearch","chkHideLC","chkShowCtrl","chkUniqueSeq","chkHlOnly"].forEach(id => {
-    document.getElementById(id).addEventListener("input", renderAll);
-    document.getElementById(id).addEventListener("change", renderAll);
-  });
   document.getElementById("btnResetFilters").addEventListener("click", () => {
-    ["fMinEm","fMinQy","fMinSol","fMinDg","fMinPl","fMaxMut","fMutSearch"].forEach(id => document.getElementById(id).value = "");
+    if (!D) return;
+    ["fMinEm","fMinQy","fMinSol","fMinDg","fMinBr","fMinDpl","fMinPl","fMaxMut","fMutSearch"].forEach(id => document.getElementById(id).value = "");
     document.getElementById("chkHideLC").checked = true;
     document.getElementById("chkShowCtrl").checked = true;
     document.getElementById("chkUniqueSeq").checked = false;
     document.getElementById("chkHlOnly").checked = false;
-    state.radii = new Set([3,4,5,6,8,10]);
-    state.ns = new Set(ALL_NS);
-    state.strengths = new Set([0.25,0.75,1.25,1.5,1.75]);
+    state.objectives = new Set([0, 1]);
+    state.radii = new Set(D.radii || [3,4,5,6,8,10]);
+    state.ns = new Set(D.n_values || [48,96,192]);
+    state.strengths = new Set(D.strengths || [0.25,0.75,1.25,1.5,1.75]);
     state.hlProps.clear();
-    document.querySelectorAll("#chkRadii input, #chkN input, #chkStrength input").forEach(cb => cb.checked = true);
+    document.querySelectorAll("#chkObj input, #chkRadii input, #chkN input, #chkStrength input").forEach(cb => cb.checked = true);
     document.querySelectorAll("#chkHlProps input").forEach(cb => cb.checked = false);
     renderAll();
-  });
-
-  document.querySelectorAll("th[data-sort]").forEach(th => {
-    th.addEventListener("click", () => {
-      const col = th.getAttribute("data-sort");
-      if (state.sortCol === col) state.sortDesc = !state.sortDesc;
-      else { state.sortCol = col; state.sortDesc = (col !== "nm" && col !== "m"); }
-      document.getElementById("sortLabel").textContent = `${col} ${state.sortDesc ? "↓" : "↑"}`;
-      renderTable();
-    });
   });
 
   function getThresholds() {
     const num = id => { const v = document.getElementById(id).value.trim(); return v === "" ? null : Number(v); };
     return {
-      minEm: num("fMinEm"), minQy: num("fMinQy"), minSol: num("fMinSol"),
-      minDg: num("fMinDg"), minPl: num("fMinPl"), maxMut: num("fMaxMut"),
+      minEm: num("fMinEm"), minQy: num("fMinQy"),
+      minSol: D.has_sol ? num("fMinSol") : null,
+      minDg: D.has_dg ? num("fMinDg") : null,
+      minBr: isRound2() ? num("fMinBr") : null,
+      minDpl: isRound2() ? num("fMinDpl") : null,
+      minPl: num("fMinPl"), maxMut: num("fMaxMut"),
       mutSub: document.getElementById("fMutSearch").value.trim().toUpperCase(),
       hideLC: document.getElementById("chkHideLC").checked,
       showCtrl: document.getElementById("chkShowCtrl").checked,
@@ -398,10 +667,11 @@
 
   function passesHighlight(g, nat, i) {
     if (state.hlProps.size === 0) return false;
-    for (const p of HL_PROPS) {
+    for (const p of ACTIVE_HL_PROPS) {
       if (!state.hlProps.has(p.key)) continue;
       const wtv = nat[p.natKey];
-      const dv = g[p.key][i];
+      const arr = g[p.key];
+      const dv = arr ? arr[i] : null;
       if (wtv === null || wtv === undefined || dv === null || dv === undefined || dv < wtv) return false;
     }
     return true;
@@ -410,12 +680,16 @@
   function renderWtBanner() {
     const nat = D.natives[state.slug];
     const el = document.getElementById("wtBanner");
-    const meas = nat.measured_em_max !== null ? ` · FPbase: EM ${fmt(nat.measured_em_max,0)} / EX ${fmt(nat.measured_ex_max,0)} / QY ${fmt(nat.measured_qy,2)}` : "";
+    const meas = nat.measured_em_max !== null && nat.measured_em_max !== undefined
+      ? ` · FPbase: EM ${fmt(nat.measured_em_max,0)} / EX ${fmt(nat.measured_ex_max,0)} / QY ${fmt(nat.measured_qy,2)}`
+      : "";
+    const extra = isRound2()
+      ? ` · Br <b>${fmt(nat.brightness,1)}</b> · pLDDT <b>${fmt(nat.esmfold_plddt,1)}</b> · Agg <b>${nat.agg || "—"}</b> · PDB <b>${nat.pdb_id || "—"}</b> (${nat.triad_seq || "—"})`
+      : ` · Sol <b>${fmt(nat.rp3_prob,2)}</b> · ΔG <b>${fmt(nat.dg_whole,2)}</b> · pLDDT <b>${fmt(nat.esmfold_plddt,1)}</b>`;
     el.innerHTML = `
       <div>
         <strong>★ Input protein (WT): ${nat.slug}</strong> —
-        EM <b>${fmt(nat.em_max,1)}</b> nm · EX <b>${fmt(nat.ex_max,1)}</b> nm · QY <b>${fmt(nat.qy,2)}</b> ·
-        Sol <b>${fmt(nat.rp3_prob,2)}</b> · ΔG <b>${fmt(nat.dg_whole,2)}</b> · pLDDT <b>${fmt(nat.esmfold_plddt,1)}</b>${meas}
+        EM <b>${fmt(nat.em_max,1)}</b> nm · EX <b>${fmt(nat.ex_max,1)}</b> nm · QY <b>${fmt(nat.qy,2)}</b>${extra}${meas}
       </div>
       <div style="display:flex;gap:6px;align-items:center;">
         <span style="font-family:monospace;font-size:11px;color:#854d0e;">${nat.pdb_path}</span>
@@ -452,13 +726,15 @@
   }
 
   function renderAll() {
+    if (!D || !state.slug) return;
     renderWtBanner();
     const g = D.by_slug[state.slug];
     const nat = D.natives[state.slug];
     const th = getThresholds();
     const mKey = state.metric;
+    const yKey = state.yMetric;
     const xArr = g[mKey];
-    const yArr = g.em;
+    const yArr = g[yKey];
 
     const ctrlIdx = [];
     const famIdx = { 1: [], 2: [], 3: [], 4: [] };
@@ -467,10 +743,11 @@
     const hlActive = state.hlProps.size > 0;
 
     for (let i = 0; i < g.n; i++) {
+      if (g.obj && !state.objectives.has(g.obj[i])) continue;
       if (!state.radii.has(g.r[i])) continue;
       const f = g.f[i];
       if (f === 0) {
-        if (th.showCtrl && xArr[i] !== null && yArr[i] !== null) ctrlIdx.push(i);
+        if (th.showCtrl && xArr && yArr && xArr[i] !== null && yArr[i] !== null) ctrlIdx.push(i);
         continue;
       }
       if (!state.ns.has(g.nt[i])) continue;
@@ -478,8 +755,10 @@
       if (th.hideLC && g.lc[i]) continue;
       if (th.minEm !== null && (g.em[i] === null || g.em[i] < th.minEm)) continue;
       if (th.minQy !== null && (g.qy[i] === null || g.qy[i] < th.minQy)) continue;
-      if (th.minSol !== null && (g.sol[i] === null || g.sol[i] < th.minSol)) continue;
-      if (th.minDg !== null && (g.dg[i] === null || g.dg[i] < th.minDg)) continue;
+      if (th.minSol !== null && (!g.sol || g.sol[i] === null || g.sol[i] < th.minSol)) continue;
+      if (th.minDg !== null && (!g.dg || g.dg[i] === null || g.dg[i] < th.minDg)) continue;
+      if (th.minBr !== null && (!g.br || g.br[i] === null || g.br[i] < th.minBr)) continue;
+      if (th.minDpl !== null && (!g.dpl || g.dpl[i] === null || g.dpl[i] < th.minDpl)) continue;
       if (th.minPl !== null && (g.pl[i] === null || g.pl[i] < th.minPl)) continue;
       if (th.maxMut !== null && g.nm[i] > th.maxMut) continue;
       if (th.mutSub && !g.mut[i].toUpperCase().includes(th.mutSub)) continue;
@@ -491,39 +770,43 @@
       const isHl = hlActive && passesHighlight(g, nat, i);
       if (hlActive && th.hlOnly && !isHl) continue;
       if (isHl) hlSet.add(i);
-      famIdx[f].push(i);
+      if (famIdx[f]) famIdx[f].push(i);
     }
 
     currentHighlightSet = hlSet;
-    currentFilteredIndices = [...famIdx[1], ...famIdx[2], ...famIdx[3], ...famIdx[4]];
+    currentFilteredIndices = [];
+    ACTIVE_FAMS.forEach(f => { currentFilteredIndices.push(...famIdx[f]); });
     document.getElementById("hlCount").textContent = hlActive ? `${hlSet.size.toLocaleString()} match` : "off";
     document.getElementById("filteredSummary").textContent = hlActive
       ? `${currentFilteredIndices.length.toLocaleString()} matching designs (${hlSet.size.toLocaleString()} highlighted ≥ WT)`
       : `${currentFilteredIndices.length.toLocaleString()} matching designs`;
 
-    // Shared X/Y range across the 4 panes
+    // Shared X/Y range across active panes
     let xmin = Infinity, xmax = -Infinity, ymin = Infinity, ymax = -Infinity;
     const consider = (x, y) => {
-      if (x !== null && x < xmin) xmin = x;
-      if (x !== null && x > xmax) xmax = x;
-      if (y !== null && y < ymin) ymin = y;
-      if (y !== null && y > ymax) ymax = y;
+      if (x !== null && x !== undefined && x < xmin) xmin = x;
+      if (x !== null && x !== undefined && x > xmax) xmax = x;
+      if (y !== null && y !== undefined && y < ymin) ymin = y;
+      if (y !== null && y !== undefined && y > ymax) ymax = y;
     };
-    currentFilteredIndices.forEach(i => consider(xArr[i], yArr[i]));
-    ctrlIdx.forEach(i => consider(xArr[i], yArr[i]));
+    if (xArr && yArr) {
+      currentFilteredIndices.forEach(i => consider(xArr[i], yArr[i]));
+      ctrlIdx.forEach(i => consider(xArr[i], yArr[i]));
+    }
     const natX = METRIC_META[mKey].natKey ? nat[METRIC_META[mKey].natKey] : null;
-    consider(natX, nat.em_max);
+    const natY = METRIC_META[yKey].natKey ? nat[METRIC_META[yKey].natKey] : null;
+    consider(natX, natY);
 
     const hasX = Number.isFinite(xmin) && Number.isFinite(xmax);
     if (!hasX) { xmin = 0; xmax = 1; } else { const xp = Math.max(1e-3, (xmax - xmin) * 0.08); xmin -= xp; xmax += xp; }
-    if (!Number.isFinite(ymin)) { ymin = 450; ymax = 600; } else { const yp = Math.max(2, (ymax - ymin) * 0.08); ymin -= yp; ymax += yp; }
+    if (!Number.isFinite(ymin)) { ymin = 450; ymax = 650; } else { const yp = Math.max(2, (ymax - ymin) * 0.08); ymin -= yp; ymax += yp; }
 
-    [1, 2, 3, 4].forEach(f => {
+    ACTIVE_FAMS.forEach(f => {
       const fHl = hlActive ? famIdx[f].filter(i => hlSet.has(i)).length : 0;
       document.getElementById(`cnt_${f}`).textContent = hlActive
         ? `${famIdx[f].length.toLocaleString()} (${fHl.toLocaleString()} ≥ WT)`
         : `${famIdx[f].length.toLocaleString()} designs`;
-      drawPane(f, famIdx[f], ctrlIdx, xArr, yArr, xmin, xmax, ymin, ymax, natX, nat.em_max, hasX);
+      drawPane(f, famIdx[f], ctrlIdx, xArr, yArr, xmin, xmax, ymin, ymax, natX, natY, hasX);
     });
 
     renderTable();
@@ -556,7 +839,7 @@
       const yv = ymax - ((ymax - ymin) * k) / 4;
       ctx.beginPath(); ctx.moveTo(pad.l, gy); ctx.lineTo(W - pad.r, gy); ctx.stroke();
       ctx.textAlign = "right"; ctx.textBaseline = "middle";
-      ctx.fillText(yv.toFixed(0), pad.l - 6, gy);
+      ctx.fillText(yv.toFixed(METRIC_META[state.yMetric].dec > 1 ? 1 : 0), pad.l - 6, gy);
     }
     for (let k = 0; k <= 4; k++) {
       const gx = pad.l + (pw * k) / 4;
@@ -572,12 +855,12 @@
     ctx.fillText(METRIC_META[state.metric].label, pad.l + pw / 2, H - 2);
     ctx.save(); ctx.translate(12, pad.t + ph / 2); ctx.rotate(-Math.PI / 2);
     ctx.textAlign = "center"; ctx.textBaseline = "top";
-    ctx.fillText("em_max (nm)", 0, 0);
+    ctx.fillText(METRIC_META[state.yMetric].label, 0, 0);
     ctx.restore();
 
-    if (!hasX) {
+    if (!hasX || !xArr || !yArr) {
       ctx.fillStyle = "#64748b"; ctx.font = "12px sans-serif"; ctx.textAlign = "center";
-      ctx.fillText("Metric pending / unavailable", pad.l + pw / 2, pad.t + ph / 2);
+      ctx.fillText("Metric unavailable for this round", pad.l + pw / 2, pad.t + ph / 2);
       currentPoints[famId] = [];
       return;
     }
@@ -592,8 +875,8 @@
 
     // WT crosshairs
     ctx.save(); ctx.setLineDash([4, 3]); ctx.strokeStyle = "rgba(180,83,9,0.55)"; ctx.lineWidth = 1;
-    if (natY !== null) { const py = sy(natY); ctx.beginPath(); ctx.moveTo(pad.l, py); ctx.lineTo(W - pad.r, py); ctx.stroke(); }
-    if (natX !== null) { const px = sx(natX); ctx.beginPath(); ctx.moveTo(px, pad.t); ctx.lineTo(px, H - pad.b); ctx.stroke(); }
+    if (natY !== null && natY !== undefined) { const py = sy(natY); ctx.beginPath(); ctx.moveTo(pad.l, py); ctx.lineTo(W - pad.r, py); ctx.stroke(); }
+    if (natX !== null && natX !== undefined) { const px = sx(natX); ctx.beginPath(); ctx.moveTo(px, pad.t); ctx.lineTo(px, H - pad.b); ctx.stroke(); }
     ctx.restore();
 
     const g = D.by_slug[state.slug];
@@ -606,9 +889,9 @@
     for (let k = 0; k < indices.length; k++) {
       const i = indices[k];
       const xv = xArr[i], yv = yArr[i];
-      if (xv === null || yv === null) continue;
+      if (xv === null || yv === null || xv === undefined || yv === undefined) continue;
       const px = sx(xv), py = sy(yv);
-      const rad = S_RAD[g.s[i]] || 3.8;
+      const rad = S_RAD_FN(g.s[i]);
       pts.push({ i, px, py, rad });
       if (hlActive && currentHighlightSet.has(i)) { hlPts.push({ i, px, py, rad }); continue; }
       const baseAlpha = (N_ALPHA[g.nt[i]] || 0.6) * (hlActive ? 0.22 : 0.55);
@@ -617,7 +900,7 @@
       ctx.fill();
     }
 
-    // Draw highlighted (≥ WT) designs on top with crisp gold ring + full opacity
+    // Highlighted (≥ WT) designs
     hlPts.forEach(p => {
       const hr = Math.max(p.rad + 0.8, 4.4);
       ctx.beginPath(); ctx.arc(p.px, p.py, hr + 2.2, 0, Math.PI * 2);
@@ -628,9 +911,9 @@
       ctx.strokeStyle = "#111827"; ctx.lineWidth = 0.8; ctx.stroke();
     });
 
-    // WT star (Input protein)
+    // WT star
     let starPx = null;
-    if (natX !== null && natY !== null) {
+    if (natX !== null && natX !== undefined && natY !== null && natY !== undefined) {
       const spx = sx(natX), spy = sy(natY);
       starPx = { px: spx, py: spy };
       drawStar(ctx, spx, spy, 8.0);
@@ -639,7 +922,7 @@
     }
     currentAxes[famId].starPx = starPx;
 
-    // Selected point highlight ring
+    // Selected point ring
     if (state.selectedIdx !== null && g.f[state.selectedIdx] === famId) {
       const i = state.selectedIdx;
       if (xArr[i] !== null && yArr[i] !== null) {
@@ -654,7 +937,7 @@
 
   function findNearest(famId, mx, my) {
     const pts = currentPoints[famId] || [];
-    let best = null, bestD2 = 144; // 12px radius
+    let best = null, bestD2 = 144;
     for (let k = pts.length - 1; k >= 0; k--) {
       const p = pts[k];
       const d2 = (p.px - mx) ** 2 + (p.py - my) ** 2;
@@ -663,26 +946,30 @@
     return best;
   }
 
-  // Hover + Click handlers on all 4 canvases
+  // Hover + Click handlers
   const tooltip = document.getElementById("tooltip");
   [1, 2, 3, 4].forEach(f => {
     const cv = document.getElementById(`cv_${f}`);
     cv.addEventListener("mousemove", (ev) => {
+      if (!D) return;
       const rect = cv.getBoundingClientRect();
       const mx = ev.clientX - rect.left, my = ev.clientY - rect.top;
       const sp = currentAxes[f] && currentAxes[f].starPx;
       if (sp && ((sp.px - mx) ** 2 + (sp.py - my) ** 2) <= 144) {
         const nat = D.natives[state.slug];
+        const row3 = isRound2()
+          ? `<div>pLDDT: <b>${fmt(nat.esmfold_plddt,1)}</b> | Agg: <b>${nat.agg || "—"}</b> | PDB: <b>${nat.pdb_id || "—"}</b></div>`
+          : `<div>ΔG whole: <b>${fmt(nat.dg_whole,2)}</b> | pLDDT: <b>${fmt(nat.esmfold_plddt,1)}</b> | Sol: <b>${fmt(nat.rp3_prob,3)}</b></div>`;
         tooltip.innerHTML = `
           <div><strong>★ Input protein (WT native): ${nat.slug}</strong></div>
           <div>EM: <b>${fmt(nat.em_max,1)} nm</b> | EX: <b>${fmt(nat.ex_max,1)} nm</b> | Stokes: ${fmt(nat.stokes_shift,1)}</div>
-          <div>QY: <b>${fmt(nat.qy,3)}</b> | Bright: ${fmt(nat.brightness,1)} | Sol: <b>${fmt(nat.rp3_prob,3)}</b></div>
-          <div>ΔG whole: <b>${fmt(nat.dg_whole,2)}</b> | pLDDT: <b>${fmt(nat.esmfold_plddt,1)}</b></div>
-          <div style="margin-top:3px;">PDB in tar: <code>${nat.pdb_path}</code></div>
+          <div>QY: <b>${fmt(nat.qy,3)}</b> | Bright: <b>${fmt(nat.brightness,1)}</b></div>
+          ${row3}
+          <div style="margin-top:3px;">Native in tar: <code>${nat.pdb_path}</code></div>
         `;
         tooltip.style.display = "block";
-        tooltip.style.left = Math.min(window.innerWidth - 375, ev.clientX + 14) + "px";
-        tooltip.style.top = Math.min(window.innerHeight - 170, ev.clientY + 14) + "px";
+        tooltip.style.left = Math.min(window.innerWidth - 390, ev.clientX + 14) + "px";
+        tooltip.style.top = Math.min(window.innerHeight - 175, ev.clientY + 14) + "px";
         return;
       }
       const hit = findNearest(f, mx, my);
@@ -690,25 +977,28 @@
       const g = D.by_slug[state.slug];
       const nat = D.natives[state.slug];
       const i = hit.i;
-      const ppath = pdbPathOf(state.slug, g, i);
+      const ppath = structPathOf(state.slug, g, i);
       const dEm = nat.em_max !== null && g.em[i] !== null ? ` (${fmtSigned(g.em[i] - nat.em_max, 1)} nm)` : "";
       const hlBadge = currentHighlightSet.has(i) ? `<span style="color:#facc15;">◎ ≥WT · </span>` : "";
+      const objTag = isRound2() ? `[${objLabel(g, i).toUpperCase()}] ` : "";
+      const structLine = isRound2()
+        ? `<div>pLDDT: <b>${fmt(g.pl[i],1)}</b> (${fmtSigned(g.dpl[i],2)}) | scRMSD: ${fmt(g.rm[i],2)} Å | CatRMSD: <b>${fmt(g.crm[i],2)} Å</b></div>`
+        : `<div>Sol: <b>${fmt(g.sol[i],3)}</b> | ΔG: <b>${fmt(g.dg[i],2)}</b> | pLDDT: <b>${fmt(g.pl[i],1)}</b> | scRMSD: ${fmt(g.rm[i],2)} Å</div>`;
       tooltip.innerHTML = `
-        <div><strong>${hlBadge}${D.methods[g.m[i]]}</strong> · r=${g.r[i]}Å · s=${g.s[i]} · rep=${g.rep[i]}</div>
+        <div><strong>${hlBadge}${objTag}${D.methods[g.m[i]]}</strong> · r=${g.r[i]}Å · s=${g.s[i]} · rep=${g.rep[i]}</div>
         <div>EM: <b>${fmt(g.em[i],1)} nm</b>${dEm} | EX: <b>${fmt(g.ex[i],1)} nm</b> | Stokes: ${fmt(g.st[i],1)}</div>
-        <div>QY: <b>${fmt(g.qy[i],3)}</b> | Bright: ${fmt(g.br[i],1)} | Sol: <b>${fmt(g.sol[i],3)}</b></div>
-        <div>ΔG: <b>${fmt(g.dg[i],2)}</b> (pocket ${fmt(g.dgp[i],2)}) | pLDDT: <b>${fmt(g.pl[i],1)}</b> | scRMSD: ${fmt(g.rm[i],2)} Å</div>
+        <div>QY: <b>${fmt(g.qy[i],3)}</b> | Bright: <b>${fmt(g.br[i],1)}</b></div>
+        ${structLine}
         <div>X-res: <b>${g.x[i] || "—"}</b> | #Mut: <b>${g.nm[i]}</b> — ${g.mut[i] || "none"}</div>
-        <div style="margin-top:3px;">PDB: <code>${ppath}</code></div>
+        <div style="margin-top:3px;">${isRound2() ? "CIF" : "PDB"}: <code>${ppath}</code></div>
       `;
       tooltip.style.display = "block";
-      const tx = Math.min(window.innerWidth - 375, ev.clientX + 14);
-      const ty = Math.min(window.innerHeight - 170, ev.clientY + 14);
-      tooltip.style.left = tx + "px";
-      tooltip.style.top = ty + "px";
+      tooltip.style.left = Math.min(window.innerWidth - 390, ev.clientX + 14) + "px";
+      tooltip.style.top = Math.min(window.innerHeight - 180, ev.clientY + 14) + "px";
     });
     cv.addEventListener("mouseleave", () => { tooltip.style.display = "none"; });
     cv.addEventListener("click", (ev) => {
+      if (!D) return;
       const rect = cv.getBoundingClientRect();
       const hit = findNearest(f, ev.clientX - rect.left, ev.clientY - rect.top);
       if (hit) {
@@ -721,18 +1011,20 @@
 
   function renderInspector() {
     const body = document.getElementById("inspectorBody");
-    if (state.selectedIdx === null) {
-      body.innerHTML = `<div style="color:var(--muted);font-size:12px;">Click any dot in the 4 plots (or any row in the table) to inspect its metrics, mutations, sequence, and linked PDB path.</div>`;
+    if (!D || state.selectedIdx === null) {
+      body.innerHTML = `<div style="color:var(--muted);font-size:12px;">Click any dot in the plots (or any row in the table) to inspect its metrics, mutations, sequence, and linked structure path.</div>`;
       return;
     }
     const g = D.by_slug[state.slug];
     const nat = D.natives[state.slug];
     const i = state.selectedIdx;
     const method = D.methods[g.m[i]];
-    const ppath = pdbPathOf(state.slug, g, i);
+    const obj = objLabel(g, i);
+    const ppath = structPathOf(state.slug, g, i);
     const pymolCmd = `pymol ${nat.pdb_path} ${ppath}`;
+    const cfg = ROUNDS[state.round];
 
-    // Reconstruct mutated sequence from WT + mutations
+    // Reconstruct sequence
     let wtChars = (nat.wt_seq || "").split("");
     const mutPosSet = new Set();
     if (g.mut[i]) {
@@ -747,18 +1039,35 @@
     const seqPlain = wtChars.join("");
     const seqHtml = wtChars.map((ch, idx) => mutPosSet.has(idx) ? `<span class="seq-mut" title="pos ${idx+1}">${ch}</span>` : ch).join("");
 
-    const inBasket = state.basket.some(b => b.pdb_path === ppath);
+    const basketKey = `${state.round}|${ppath}`;
+    const inBasket = state.basket.some(b => b._key === basketKey);
     const isHl = currentHighlightSet.has(i);
+    const roundSpecificKv = isRound2()
+      ? `
+        <div class="k">Objective</div><div class="v">${obj.toUpperCase()} steering (Round 2)</div>
+        <div class="k">Oligomerization</div><div class="v">${nat.agg || "—"} (${nat.pdb_id || "—"})</div>
+        <div class="k">ESMFold pLDDT</div><div class="v">${fmt(g.pl[i],1)} (${fmtSigned(g.dpl[i],2)} vs WT)</div>
+        <div class="k">ESMFold scRMSD</div><div class="v">${fmt(g.rm[i],2)} Å</div>
+        <div class="k">Catalytic RMSD</div><div class="v">${fmt(g.crm[i],2)} Å (pocket ${fmt(g.prm[i],2)} Å)</div>
+      `
+      : `
+        <div class="k">Solubility (RP3)</div><div class="v">${fmt(g.sol[i],3)}</div>
+        <div class="k">ESM3ΔG whole</div><div class="v">${fmt(g.dg[i],2)} kcal/mol (${fmtSigned(g.dg[i] - nat.dg_whole, 2)})</div>
+        <div class="k">ESM3ΔG pocket</div><div class="v">${fmt(g.dgp[i],2)} kcal/mol</div>
+        <div class="k">ESMFold pLDDT</div><div class="v">${fmt(g.pl[i],1)} (pocket ${fmt(g.plp[i],1)})</div>
+        <div class="k">ESMFold scRMSD</div><div class="v">${fmt(g.rm[i],2)} Å</div>
+      `;
+
     body.innerHTML = `
       <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:4px;">
         <strong>${isHl ? `<span class="badge badge-pareto">≥WT</span> ` : ""}${state.slug}</strong>
         <button class="btn btn-sm ${inBasket ? "" : "btn-primary"}" id="btnToggleBasket">${inBasket ? "✓ In Basket" : "+ Add to Basket"}</button>
       </div>
-      <div style="font-size:11.5px;color:var(--muted);margin-bottom:6px;">${method} · radius ${g.r[i]} Å · strength ${g.s[i]} · rep ${g.rep[i]}</div>
-      <div style="font-size:11px;color:var(--muted);">Relative path inside <code>all_designs_pdbs.tar.gz</code>${TAR_DRIVE_URL ? " (download via Drive button above)" : ""}:</div>
+      <div style="font-size:11.5px;color:var(--muted);margin-bottom:6px;">${isRound2() ? `[${obj.toUpperCase()}] ` : ""}${method} · radius ${g.r[i]} Å · strength ${g.s[i]} · rep ${g.rep[i]}</div>
+      <div style="font-size:11px;color:var(--muted);">Relative path inside <code>${cfg.cifArchiveLabel}</code>${cfg.cifDriveUrl ? " (download via Drive button above)" : ""}:</div>
       <div class="pdb-box">${ppath}</div>
       <div style="display:flex;flex-wrap:wrap;gap:5px;margin-bottom:8px;">
-        <button class="btn btn-sm" id="btnCopyPdb">Copy PDB Path</button>
+        <button class="btn btn-sm" id="btnCopyPdb">Copy ${isRound2() ? "CIF" : "PDB"} Path</button>
         <button class="btn btn-sm" id="btnCopyPymol">Copy PyMOL Cmd</button>
       </div>
       <div class="kv">
@@ -766,12 +1075,8 @@
         <div class="k">ex_max</div><div class="v">${fmt(g.ex[i],1)} nm (${fmtSigned(g.ex[i] - nat.ex_max, 1)} vs WT)</div>
         <div class="k">Stokes shift</div><div class="v">${fmt(g.st[i],1)} nm</div>
         <div class="k">Quantum Yield</div><div class="v">${fmt(g.qy[i],3)} (${fmtSigned(g.qy[i] - nat.qy, 3)} vs WT)</div>
-        <div class="k">Brightness</div><div class="v">${fmt(g.br[i],1)} mM⁻¹cm⁻¹</div>
-        <div class="k">Solubility (RP3)</div><div class="v">${fmt(g.sol[i],3)}</div>
-        <div class="k">ESM3ΔG whole</div><div class="v">${fmt(g.dg[i],2)} kcal/mol (${fmtSigned(g.dg[i] - nat.dg_whole, 2)})</div>
-        <div class="k">ESM3ΔG pocket</div><div class="v">${fmt(g.dgp[i],2)} kcal/mol</div>
-        <div class="k">ESMFold pLDDT</div><div class="v">${fmt(g.pl[i],1)} (pocket ${fmt(g.plp[i],1)})</div>
-        <div class="k">ESMFold scRMSD</div><div class="v">${fmt(g.rm[i],2)} Å</div>
+        <div class="k">Brightness</div><div class="v">${fmt(g.br[i],1)} mM⁻¹cm⁻¹ (${fmtSigned(g.br[i] - nat.brightness, 1)} vs WT)</div>
+        ${roundSpecificKv}
         <div class="k">Chromophore X</div><div class="v">${g.x[i] || "—"}</div>
         <div class="k">Mutations (${g.nm[i]})</div><div class="v">${g.mut[i] || "none"}</div>
       </div>
@@ -781,17 +1086,21 @@
       </div>
       <div class="seq-box">${seqHtml || "—"}</div>
     `;
-    document.getElementById("btnCopyPdb").onclick = () => copyText(ppath, "PDB path");
+    document.getElementById("btnCopyPdb").onclick = () => copyText(ppath, isRound2() ? "CIF path" : "PDB path");
     document.getElementById("btnCopyPymol").onclick = () => copyText(pymolCmd, "PyMOL command");
     document.getElementById("btnCopySeq").onclick = () => copyText(seqPlain, "sequence");
     document.getElementById("btnToggleBasket").onclick = () => {
-      const idx = state.basket.findIndex(b => b.pdb_path === ppath);
+      const idx = state.basket.findIndex(b => b._key === basketKey);
       if (idx >= 0) state.basket.splice(idx, 1);
       else state.basket.push({
+        _key: basketKey, round: state.round, obj: isRound2() ? obj : "em",
         slug: state.slug, method, radius: g.r[i], strength: g.s[i], rep: g.rep[i],
-        em_max: g.em[i], ex_max: g.ex[i], qy: g.qy[i], brightness: g.br[i], rp3_prob: g.sol[i],
-        dg_whole: g.dg[i], esmfold_plddt: g.pl[i], sc_rmsd: g.rm[i], x_design: g.x[i],
-        n_mutations: g.nm[i], mutations: g.mut[i], pdb_path: ppath, seq: seqPlain
+        em_max: g.em[i], ex_max: g.ex[i], qy: g.qy[i], brightness: g.br[i],
+        rp3_prob: g.sol ? g.sol[i] : null, dg_whole: g.dg ? g.dg[i] : null,
+        esmfold_plddt: g.pl[i], d_plddt: g.dpl ? g.dpl[i] : null,
+        sc_rmsd: g.rm[i], catalytic_rmsd: g.crm ? g.crm[i] : null,
+        x_design: g.x[i], n_mutations: g.nm[i], mutations: g.mut[i],
+        struct_path: ppath, seq: seqPlain
       });
       renderBasket();
       renderInspector();
@@ -808,8 +1117,8 @@
     el.innerHTML = state.basket.map((b, idx) => `
       <div style="border-bottom:1px solid var(--border);padding:5px 0;display:flex;justify-content:space-between;gap:6px;align-items:flex-start;">
         <div>
-          <b>${b.slug}</b> · EM ${fmt(b.em_max,1)} · QY ${fmt(b.qy,2)} · ${b.n_mutations} muts<br/>
-          <span style="font-family:monospace;font-size:10.5px;color:#2563eb;word-break:break-all;">${b.pdb_path}</span>
+          <b>[R${b.round}] ${b.slug}</b> · EM ${fmt(b.em_max,1)} · QY ${fmt(b.qy,2)} · Br ${fmt(b.brightness,1)} · ${b.n_mutations} muts<br/>
+          <span style="font-family:monospace;font-size:10.5px;color:#2563eb;word-break:break-all;">${b.struct_path}</span>
         </div>
         <button class="btn btn-sm" data-rm="${idx}">×</button>
       </div>
@@ -823,35 +1132,66 @@
     const g = D.by_slug[state.slug];
     const col = state.sortCol;
     const desc = state.sortDesc ? -1 : 1;
+    const valOf = (idx) => {
+      if (col === "m") return D.methods[g.m[idx]];
+      if (col === "hl") return currentHighlightSet.has(idx) ? 1 : 0;
+      if (col === "obj") return g.obj ? g.obj[idx] : 0;
+      return g[col] ? g[col][idx] : null;
+    };
     const arr = currentFilteredIndices.slice().sort((a, b) => {
-      let va = col === "m" ? D.methods[g.m[a]] : (col === "hl" ? (currentHighlightSet.has(a) ? 1 : 0) : g[col][a]);
-      let vb = col === "m" ? D.methods[g.m[b]] : (col === "hl" ? (currentHighlightSet.has(b) ? 1 : 0) : g[col][b]);
-      if (va === null || va === "") return 1;
-      if (vb === null || vb === "") return -1;
+      const va = valOf(a), vb = valOf(b);
+      if (va === null || va === undefined || va === "") return 1;
+      if (vb === null || vb === undefined || vb === "") return -1;
       if (typeof va === "string") return va.localeCompare(vb) * desc;
       return (va - vb) * desc;
     }).slice(0, 150);
 
     const tbody = document.getElementById("tblBody");
-    tbody.innerHTML = arr.map(i => {
-      const ppath = pdbPathOf(state.slug, g, i);
-      const sel = i === state.selectedIdx ? ' class="selected"' : "";
-      return `<tr data-idx="${i}"${sel}>
-        <td>${currentHighlightSet.has(i) ? `<span class="badge badge-pareto">≥WT</span>` : ""}</td>
-        <td>${D.methods[g.m[i]]}</td>
-        <td>${g.r[i]}</td>
-        <td>${g.s[i]}</td>
-        <td><b>${fmt(g.em[i],1)}</b></td>
-        <td>${fmt(g.ex[i],1)}</td>
-        <td>${fmt(g.qy[i],3)}</td>
-        <td>${fmt(g.sol[i],3)}</td>
-        <td>${fmt(g.dg[i],2)}</td>
-        <td>${fmt(g.pl[i],1)}</td>
-        <td>${g.nm[i]}</td>
-        <td style="max-width:170px;overflow:hidden;text-overflow:ellipsis;" title="${g.mut[i]}">${g.mut[i]}</td>
-        <td style="font-family:monospace;font-size:10.5px;">${ppath}</td>
-      </tr>`;
-    }).join("");
+    if (isRound2()) {
+      tbody.innerHTML = arr.map(i => {
+        const ppath = structPathOf(state.slug, g, i);
+        const sel = i === state.selectedIdx ? ' class="selected"' : "";
+        const oStr = objLabel(g, i);
+        const oBadge = oStr === "em" ? `<span class="badge badge-em">EM</span>` : `<span class="badge badge-ex">EX</span>`;
+        return `<tr data-idx="${i}"${sel}>
+          <td>${currentHighlightSet.has(i) ? `<span class="badge badge-pareto">≥WT</span>` : ""}</td>
+          <td>${oBadge}</td>
+          <td>${D.methods[g.m[i]]}</td>
+          <td>${g.r[i]}</td>
+          <td>${g.s[i]}</td>
+          <td><b>${fmt(g.em[i],1)}</b></td>
+          <td>${fmt(g.ex[i],1)}</td>
+          <td>${fmt(g.qy[i],3)}</td>
+          <td><b>${fmt(g.br[i],1)}</b></td>
+          <td>${fmt(g.pl[i],1)}</td>
+          <td>${fmtSigned(g.dpl[i],2)}</td>
+          <td>${fmt(g.crm[i],2)}</td>
+          <td>${g.nm[i]}</td>
+          <td style="max-width:160px;overflow:hidden;text-overflow:ellipsis;" title="${g.mut[i]}">${g.mut[i]}</td>
+          <td style="font-family:monospace;font-size:10.5px;">${ppath}</td>
+        </tr>`;
+      }).join("");
+    } else {
+      tbody.innerHTML = arr.map(i => {
+        const ppath = structPathOf(state.slug, g, i);
+        const sel = i === state.selectedIdx ? ' class="selected"' : "";
+        return `<tr data-idx="${i}"${sel}>
+          <td>${currentHighlightSet.has(i) ? `<span class="badge badge-pareto">≥WT</span>` : ""}</td>
+          <td>${D.methods[g.m[i]]}</td>
+          <td>${g.r[i]}</td>
+          <td>${g.s[i]}</td>
+          <td><b>${fmt(g.em[i],1)}</b></td>
+          <td>${fmt(g.ex[i],1)}</td>
+          <td>${fmt(g.qy[i],3)}</td>
+          <td>${fmt(g.sol[i],3)}</td>
+          <td>${fmt(g.dg[i],2)}</td>
+          <td>${fmt(g.pl[i],1)}</td>
+          <td>${g.nm[i]}</td>
+          <td style="max-width:170px;overflow:hidden;text-overflow:ellipsis;" title="${g.mut[i]}">${g.mut[i]}</td>
+          <td style="font-family:monospace;font-size:10.5px;">${ppath}</td>
+        </tr>`;
+      }).join("");
+    }
     tbody.querySelectorAll("tr").forEach(tr => {
       tr.onclick = () => {
         state.selectedIdx = Number(tr.dataset.idx);
@@ -877,27 +1217,36 @@
   document.getElementById("btnExportBasket").onclick = () => {
     if (!state.basket.length) { showToast("Basket is empty — add candidates first"); return; }
     downloadCsv("wetlab_basket.csv", state.basket, [
-      "slug","method","radius","strength","rep","em_max","ex_max","qy","brightness",
-      "rp3_prob","dg_whole","esmfold_plddt","sc_rmsd","x_design","n_mutations","mutations","pdb_path","seq"
+      "round","obj","slug","method","radius","strength","rep","em_max","ex_max","qy","brightness",
+      "rp3_prob","dg_whole","esmfold_plddt","d_plddt","sc_rmsd","catalytic_rmsd","x_design","n_mutations","mutations","struct_path","seq"
     ]);
   };
   document.getElementById("btnExportFiltered").onclick = () => {
+    if (!D) return;
     const g = D.by_slug[state.slug];
     const rows = currentFilteredIndices.map(i => ({
-      slug: state.slug, ge_wt_highlighted: currentHighlightSet.has(i) ? 1 : 0, method: D.methods[g.m[i]], radius: g.r[i], strength: g.s[i], rep: g.rep[i],
-      em_max: g.em[i], ex_max: g.ex[i], qy: g.qy[i], brightness: g.br[i], rp3_prob: g.sol[i],
-      dg_whole: g.dg[i], esmfold_plddt: g.pl[i], sc_rmsd: g.rm[i], x_design: g.x[i],
-      n_mutations: g.nm[i], mutations: g.mut[i], pdb_path: pdbPathOf(state.slug, g, i)
+      round: state.round, obj: isRound2() ? objLabel(g, i) : "em",
+      slug: state.slug, ge_wt_highlighted: currentHighlightSet.has(i) ? 1 : 0,
+      method: D.methods[g.m[i]], radius: g.r[i], strength: g.s[i], rep: g.rep[i],
+      em_max: g.em[i], ex_max: g.ex[i], qy: g.qy[i], brightness: g.br[i],
+      rp3_prob: g.sol ? g.sol[i] : null, dg_whole: g.dg ? g.dg[i] : null,
+      esmfold_plddt: g.pl[i], d_plddt: g.dpl ? g.dpl[i] : null,
+      sc_rmsd: g.rm[i], catalytic_rmsd: g.crm ? g.crm[i] : null,
+      x_design: g.x[i], n_mutations: g.nm[i], mutations: g.mut[i],
+      struct_path: structPathOf(state.slug, g, i)
     }));
-    downloadCsv(`${state.slug}_filtered_designs.csv`, rows, [
-      "slug","ge_wt_highlighted","method","radius","strength","rep","em_max","ex_max","qy","brightness",
-      "rp3_prob","dg_whole","esmfold_plddt","sc_rmsd","x_design","n_mutations","mutations","pdb_path"
+    downloadCsv(`r${state.round}_${state.slug}_filtered_designs.csv`, rows, [
+      "round","obj","slug","ge_wt_highlighted","method","radius","strength","rep","em_max","ex_max","qy","brightness",
+      "rp3_prob","dg_whole","esmfold_plddt","d_plddt","sc_rmsd","catalytic_rmsd","x_design","n_mutations","mutations","struct_path"
     ]);
   };
 
   window.addEventListener("resize", () => renderAll());
-  renderAll();
-  renderInspector();
+
+  // Initialize from URL ?round=1 or ?round=2, defaulting to Round 2 (Final)
+  const params = new URLSearchParams(window.location.search);
+  const initRound = ROUNDS[params.get("round")] ? params.get("round") : DEFAULT_ROUND;
+  switchRound(initRound);
 })();
 </script>
 </body>
